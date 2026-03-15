@@ -1,0 +1,9 @@
+players:
+  uuid-1:
+    name: Steve
+    muted-until: 1732000000000
+    reason: "No reason"
+  uuid-2:
+    name: Alex
+    muted-until: -1
+    reason: "Permanent mute"

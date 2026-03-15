@@ -7,6 +7,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class ChadchatPlugin extends JavaPlugin {
 	private ChatRateLimiter chatRateLimiter;
 	private LanguageManager languageManager;
+	private MuteManager muteManager;
 	@Override
 	public void onEnable() {
 		getLogger().info("Chadchat 插件已启用！");
@@ -16,6 +17,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 		this.languageManager.loadLanguage();
 		// ChatListener
 		this.chatRateLimiter = new ChatRateLimiter(this);
+		// Mutemanager
+		this.muteManager = new MuteManager(this);
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		// commands
@@ -33,5 +36,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 	public LanguageManager getLanguageManager() {
 		return languageManager;
+	}
+	public MuteManager getMuteManager() {
+		return muteManager;
 	}
 }

@@ -25,6 +25,7 @@ public class ChadchatCommand implements CommandExecutor {
 		if (args[0].equalsIgnoreCase("reload")) {
 			plugin.reloadConfig();
 			plugin.getLanguageManager().loadLanguage();
+			plugin.getMuteManager().reloadMuteFile();
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));
 			return true;
 		}

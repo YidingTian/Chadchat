@@ -1,4 +1,4 @@
-language: en
+language: cn
 chat-limits:
   messages:
     enabled: true
@@ -16,3 +16,7 @@ tracked-commands:
     - w
     - me
     - say
+mute:
+  name-prefix:
+    enabled: true
+    text: "[muted] "
