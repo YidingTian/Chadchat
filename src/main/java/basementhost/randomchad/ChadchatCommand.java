@@ -30,6 +30,7 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.reloadConfig();
 			plugin.getLanguageManager().loadLanguage();
 			plugin.getMuteManager().reloadMuteFile();
+			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));
 			return true;
 		}
@@ -52,6 +53,7 @@ public class ChadchatCommand implements CommandExecutor {
 			UUID targetUuid = target.getUniqueId();
 			if (durationMillis == -1) {
 				plugin.getMuteManager().mutePlayer(targetUuid, target.getName(), -1, "Permanent mute");
+				plugin.getMuteDisplayManager().updatePlayerDisplay(target);
 				sender.sendMessage(Component.text(
 						lang.getMessage("command.mute-success-permanent", Map.of(
 								"{player}", target.getName()
@@ -61,6 +63,7 @@ public class ChadchatCommand implements CommandExecutor {
 			}
 			long mutedUntil = System.currentTimeMillis() + durationMillis;
 			plugin.getMuteManager().mutePlayer(targetUuid, target.getName(), mutedUntil, "Temporary mute");
+			plugin.getMuteDisplayManager().updatePlayerDisplay(target);
 			sender.sendMessage(Component.text(
 					lang.getMessage("command.mute-success-temp", Map.of(
 							"{player}", target.getName(),
@@ -85,6 +88,7 @@ public class ChadchatCommand implements CommandExecutor {
 				return true;
 			}
 			plugin.getMuteManager().unmutePlayer(targetUuid);
+			plugin.getMuteDisplayManager().updatePlayerDisplay(target);
 			sender.sendMessage(Component.text(
 					lang.getMessage("command.unmute-success", Map.of(
 							"{player}", target.getName()

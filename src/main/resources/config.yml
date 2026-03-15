@@ -20,3 +20,6 @@ mute:
   name-prefix:
     enabled: true
     text: "[muted] "
+    mode: direct
+    # direct = Use this plugin for prefix
+    # placeholder = Use papi for prefix, support for other plugins such as tab
