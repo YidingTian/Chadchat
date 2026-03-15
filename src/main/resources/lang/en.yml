@@ -1,0 +1,9 @@
+messages:
+  too-many-messages: "You have sent too many messages in {seconds} seconds. Please try again later."
+  too-many-characters: "You have sent too many characters in {seconds} seconds. Please try again later."
+
+command:
+  no-permission: "You do not have permission to use this command."
+  usage: "Usage: /chadchat reload"
+  unknown-subcommand: "Unknown subcommand. Usage: /chadchat reload"
+  reload-success: "Chadchat config and language files have been reloaded."

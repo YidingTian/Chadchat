@@ -1,0 +1,15 @@
+name: Chadchat
+version: 1.0.0
+main: basementhost.randomchad.ChadchatPlugin
+api-version: '1.21'
+description: Chat moderation plugin with cooldown, mute, and LLM filtering
+author: Random_Chad
+commands:
+  chadchat:
+    description: Main command for Chadchat
+    usage: /chadchat <reload>
+    permission: chadchat.admin
+permissions:
+  chadchat.admin:
+    description: Allows use of Chadchat admin commands
+    default: op

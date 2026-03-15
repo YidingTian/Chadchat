@@ -1,0 +1,18 @@
+language: en
+chat-limits:
+  messages:
+    enabled: true
+    max-count: 5
+    per-seconds: 15
+  characters:
+    enabled: true
+    max-count: 300
+    per-seconds: 30
+tracked-commands:
+  enabled: true
+  list:
+    - msg
+    - tell
+    - w
+    - me
+    - say

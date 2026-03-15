@@ -1,0 +1,8 @@
+messages:
+  too-many-messages: "你在 {seconds} 秒内发送的消息过多，请稍后再试。"
+  too-many-characters: "你在 {seconds} 秒内发送的字符过多，请稍后再试。"
+command:
+  no-permission: "你没有权限使用这个命令。"
+  usage: "用法: /chadchat reload"
+  unknown-subcommand: "未知子命令。用法: /chadchat reload"
+  reload-success: "Chadchat 配置与语言文件已重载。"
