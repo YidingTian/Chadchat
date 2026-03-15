@@ -7,6 +7,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import java.util.List;
+import java.util.Map;
 public class CommandListener implements Listener {
 	private final ChadchatPlugin plugin;
 	public CommandListener(ChadchatPlugin plugin) {
@@ -44,21 +45,39 @@ public class CommandListener implements Listener {
 		if (!player.hasPermission("chadchat.bypass.mute")) {
 			if (plugin.getMuteManager().isMuted(player.getUniqueId())) {
 				event.setCancelled(true);
+				String reason = plugin.getMuteManager().getReason(player.getUniqueId());
 				if (plugin.getMuteManager().isPermanentlyMuted(player.getUniqueId())) {
-					player.sendMessage(Component.text(
-							plugin.getLanguageManager().getMessage("messages.muted-permanent")
-					));
+					if (reason != null && !reason.isEmpty()) {
+						player.sendMessage(Component.text(
+								plugin.getLanguageManager().getMessage("messages.muted-permanent-with-reason", Map.of(
+										"{reason}", reason
+								))
+						));
+					} else {
+						player.sendMessage(Component.text(
+								plugin.getLanguageManager().getMessage("messages.muted-permanent")
+						));
+					}
 				} else {
 					String remainingTime = TimeUtil.formatRemainingTime(
 							plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId())
 					);
-					player.sendMessage(Component.text(
-							plugin.getLanguageManager().getMessage(
-									"messages.muted-temporary",
-									"{time}",
-									remainingTime
-							)
-					));
+					if (reason != null && !reason.isEmpty()) {
+						player.sendMessage(Component.text(
+								plugin.getLanguageManager().getMessage("messages.muted-temporary-with-reason", Map.of(
+										"{time}", remainingTime,
+										"{reason}", reason
+								))
+						));
+					} else {
+						player.sendMessage(Component.text(
+								plugin.getLanguageManager().getMessage(
+										"messages.muted-temporary",
+										"{time}",
+										remainingTime
+								)
+						));
+					}
 				}
 				return;
 			}

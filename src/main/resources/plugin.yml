@@ -8,7 +8,7 @@ softdepend: [PlaceholderAPI]
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload|mute|unmute>
+    usage: /chadchat <reload|mute|unmute|status>
     permission: chadchat.admin
 permissions:
   chadchat.admin:

@@ -27,8 +27,14 @@ public class ChadchatTabCompleter implements TabCompleter {
 			if ("unmute".startsWith(input)) {
 				completions.add("unmute");
 			}
+			if ("status".startsWith(input)) {
+				completions.add("status");
+			}
 		}
-		if (args.length == 2 && (args[0].equalsIgnoreCase("mute") || args[0].equalsIgnoreCase("unmute"))) {
+		if (args.length == 2 && (
+				args[0].equalsIgnoreCase("mute")
+						|| args[0].equalsIgnoreCase("unmute")
+						|| args[0].equalsIgnoreCase("status"))) {
 			String input = args[1].toLowerCase();
 			for (Player player : Bukkit.getOnlinePlayers()) {
 				if (player.getName().toLowerCase().startsWith(input)) {

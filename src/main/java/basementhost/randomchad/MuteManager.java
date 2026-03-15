@@ -1,5 +1,4 @@
 package basementhost.randomchad;
-
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
@@ -40,11 +39,12 @@ public class MuteManager {
 	public void reloadMuteFile() {
 		muteConfig = YamlConfiguration.loadConfiguration(muteFile);
 	}
-	public void mutePlayer(UUID uuid, String name, long mutedUntil, String reason) {
+	public void mutePlayer(UUID uuid, String playerName, long mutedUntil, String reason, String operator) {
 		String path = "players." + uuid;
-		muteConfig.set(path + ".name", name);
-		muteConfig.set(path + ".muted-until", mutedUntil);
+		muteConfig.set(path + ".name", playerName);
+		muteConfig.set(path + ".mutedUntil", mutedUntil);
 		muteConfig.set(path + ".reason", reason);
+		muteConfig.set(path + ".operator", operator);
 		saveMuteFile();
 	}
 	public void unmutePlayer(UUID uuid) {
@@ -60,7 +60,7 @@ public class MuteManager {
 		if (!muteConfig.contains(path)) {
 			return false;
 		}
-		long mutedUntil = muteConfig.getLong(path + ".muted-until");
+		long mutedUntil = muteConfig.getLong(path + ".mutedUntil");
 		if (mutedUntil == -1) {
 			return true;
 		}
@@ -71,13 +71,16 @@ public class MuteManager {
 		return true;
 	}
 	public long getMutedUntil(UUID uuid) {
-		return muteConfig.getLong("players." + uuid + ".muted-until", 0L);
+		return muteConfig.getLong("players." + uuid + ".mutedUntil", 0L);
 	}
 	public String getReason(UUID uuid) {
-		return muteConfig.getString("players." + uuid + ".reason", "No reason");
+		return muteConfig.getString("players." + uuid + ".reason", "");
 	}
 	public boolean isPermanentlyMuted(UUID uuid) {
 		return getMutedUntil(uuid) == -1;
+	}
+	public String getOperator(UUID uuid) {
+		return muteConfig.getString("players." + uuid + ".operator", "");
 	}
 	public long getRemainingMuteMillis(UUID uuid) {
 		long mutedUntil = getMutedUntil(uuid);
