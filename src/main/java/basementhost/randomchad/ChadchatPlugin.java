@@ -1,6 +1,7 @@
 package basementhost.randomchad;
 
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
@@ -9,6 +10,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private LanguageManager languageManager;
 	private MuteManager muteManager;
 	private MuteDisplayManager muteDisplayManager;
+	private BukkitTask muteRefreshTask;
 	@Override
 	public void onEnable() {
 		getLogger().info("Chadchat 插件已启用！");
@@ -34,9 +36,14 @@ public final class ChadchatPlugin extends JavaPlugin {
 			getLogger().info("已成功注册 PlaceholderAPI 占位符。");
 		}
 		this.muteDisplayManager.refreshAllOnlinePlayers();
+		restartMuteRefreshTask();
+		getLogger().info("Chadchat 插件已启用！");
 	}
 	@Override
 	public void onDisable() {
+		if (muteRefreshTask != null) {
+			muteRefreshTask.cancel();
+		}
 		getLogger().info("Chadchat 插件已禁用！");
 	}
 	public ChatRateLimiter getChatRateLimiter() {
@@ -50,5 +57,13 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 	public MuteDisplayManager getMuteDisplayManager() {
 		return muteDisplayManager;
+	}
+	public void restartMuteRefreshTask() {
+		if (muteRefreshTask != null) {
+			muteRefreshTask.cancel();
+		}
+		int intervalSeconds = Math.max(1, getConfig().getInt("mute.refresh-interval-seconds", 5));
+		long intervalTicks = intervalSeconds * 20L;
+		muteRefreshTask = new MuteRefreshTask(this).runTaskTimer(this, intervalTicks, intervalTicks);
 	}
 }

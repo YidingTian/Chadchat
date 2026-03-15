@@ -23,3 +23,4 @@ mute:
     mode: direct
     # direct = Use this plugin for prefix
     # placeholder = Use papi for prefix, support for other plugins such as tab
+  refresh-interval-seconds: 5
