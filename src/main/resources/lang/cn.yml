@@ -35,3 +35,14 @@ command:
   history-player: "玩家: {player}"
   history-empty: "没有找到该玩家的历史记录。"
   history-entry: "{index}. [{time}] {action}, 时长={duration}, 原因={reason}, 执行者={operator}"
+
+placeholder:
+  none: "无"
+  permanent: "永久"
+  empty: "-"
+  mute-status-not-muted: "未禁言"
+  mute-status-temp-muted: "临时禁言"
+  mute-status-permanent-muted: "永久禁言"
+  history-no-record: "无历史"
+  history-action-mute: "禁言"
+  history-action-unmute: "解禁"

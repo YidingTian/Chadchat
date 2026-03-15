@@ -232,8 +232,10 @@ public class ChadchatCommand implements CommandExecutor {
 			int displayIndex = 1;
 			for (int i = startIndex; i < total; i++) {
 				Map<String, Object> entry = historyList.get(i);
-				String time = String.valueOf(entry.getOrDefault("time", "-"));
-				String action = String.valueOf(entry.getOrDefault("action", "-"));
+				String emptyText = lang.getMessage("placeholder.empty");
+				String time = String.valueOf(entry.getOrDefault("time", emptyText));
+				String rawAction = String.valueOf(entry.getOrDefault("action", ""));
+				String action = formatHistoryAction(rawAction, lang);
 				String duration = String.valueOf(entry.getOrDefault("duration", ""));
 				String reason = String.valueOf(entry.getOrDefault("reason", ""));
 				String operator = String.valueOf(entry.getOrDefault("operator", ""));
@@ -256,5 +258,17 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 		sender.sendMessage(Component.text(lang.getMessage("command.unknown-subcommand")));
 		return true;
+	}
+	private String formatHistoryAction(String action, LanguageManager lang) {
+		if (action == null || action.isEmpty()) {
+			return lang.getMessage("placeholder.history-no-record");
+		}
+		if (action.equalsIgnoreCase("mute")) {
+			return lang.getMessage("placeholder.history-action-mute");
+		}
+		if (action.equalsIgnoreCase("unmute")) {
+			return lang.getMessage("placeholder.history-action-unmute");
+		}
+		return action;
 	}
 }

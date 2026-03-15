@@ -87,4 +87,14 @@ public class HistoryManager {
 		}
 		return result;
 	}
+	public int getHistoryCountByPlayerName(String playerName) {
+		return getHistoryByPlayerName(playerName).size();
+	}
+	public Map<String, Object> getLastHistoryByPlayerName(String playerName) {
+		List<Map<String, Object>> historyList = getHistoryByPlayerName(playerName);
+		if (historyList.isEmpty()) {
+			return null;
+		}
+		return historyList.get(historyList.size() - 1);
+	}
 }

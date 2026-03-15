@@ -1,6 +1,7 @@
 package basementhost.randomchad;
 
-
+import java.text.SimpleDateFormat;
+import java.util.Date;
 //handle time for the mute based on ms
 public class TimeUtil {
 	public static long parseDurationToMillis(String input) {
@@ -43,5 +44,9 @@ public class TimeUtil {
 			return minutes + "m " + seconds + "s";
 		}
 		return seconds + "s";
+	}
+	public static String formatTimestamp(long timestampMillis) {
+		SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+		return format.format(new Date(timestampMillis));
 	}
 }

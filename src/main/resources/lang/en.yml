@@ -35,3 +35,14 @@ command:
   history-player: "Player: {player}"
   history-empty: "No history found for that player."
   history-entry: "{index}. [{time}] {action}, duration={duration}, reason={reason}, operator={operator}"
+
+placeholder:
+  none: "none"
+  permanent: "permanent"
+  empty: "-"
+  mute-status-not-muted: "not_muted"
+  mute-status-temp-muted: "temp_muted"
+  mute-status-permanent-muted: "permanent_muted"
+  history-no-record: "no_history"
+  history-action-mute: "Muted"
+  history-action-unmute: "Unmuted"
