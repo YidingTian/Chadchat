@@ -1,4 +1,4 @@
-language: cn
+language: en
 chat-limits:
   messages:
     enabled: true

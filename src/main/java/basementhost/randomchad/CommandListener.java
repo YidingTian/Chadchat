@@ -20,7 +20,7 @@ public class CommandListener implements Listener {
 		if (!trackedCommandsEnabled) {
 			return;
 		}
-		String fullCommand = event.getMessage(); // 例如 /msg Steve hello
+		String fullCommand = event.getMessage();
 		if (fullCommand.length() <= 1) {
 			return;
 		}
@@ -39,6 +39,31 @@ public class CommandListener implements Listener {
 			}
 		}
 		if (!shouldTrack) {
+			return;
+		}
+		if (!player.hasPermission("chadchat.bypass.mute")) {
+			if (plugin.getMuteManager().isMuted(player.getUniqueId())) {
+				event.setCancelled(true);
+				if (plugin.getMuteManager().isPermanentlyMuted(player.getUniqueId())) {
+					player.sendMessage(Component.text(
+							plugin.getLanguageManager().getMessage("messages.muted-permanent")
+					));
+				} else {
+					String remainingTime = TimeUtil.formatRemainingTime(
+							plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId())
+					);
+					player.sendMessage(Component.text(
+							plugin.getLanguageManager().getMessage(
+									"messages.muted-temporary",
+									"{time}",
+									remainingTime
+							)
+					));
+				}
+				return;
+			}
+		}
+		if (player.hasPermission("chadchat.bypass.rate-limit")) {
 			return;
 		}
 		int commandLength = fullCommand.length();

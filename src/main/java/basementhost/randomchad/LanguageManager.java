@@ -2,6 +2,7 @@ package basementhost.randomchad;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
+import java.util.Map;
 public class LanguageManager {
 	private final ChadchatPlugin plugin;
 	private YamlConfiguration languageConfig;
@@ -15,7 +16,7 @@ public class LanguageManager {
 		}
 		saveLangFileIfNotExists("cn.yml");
 		saveLangFileIfNotExists("en.yml");
-		String language = plugin.getConfig().getString("language", "cn");
+		String language = plugin.getConfig().getString("language", "en");
 		String fileName = language + ".yml";
 		File langFile = new File(langFolder, fileName);
 		if (!langFile.exists()) {
@@ -37,7 +38,13 @@ public class LanguageManager {
 		return languageConfig.getString(path, "Missing message: " + path);
 	}
 	public String getMessage(String path, String placeholder, String value) {
+		return getMessage(path).replace(placeholder, value);
+	}
+	public String getMessage(String path, Map<String, String> placeholders) {
 		String message = getMessage(path);
-		return message.replace(placeholder, value);
+		for (Map.Entry<String, String> entry : placeholders.entrySet()) {
+			message = message.replace(entry.getKey(), entry.getValue());
+		}
+		return message;
 	}
 }

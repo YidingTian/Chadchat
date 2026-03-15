@@ -7,9 +7,15 @@ author: Random_Chad
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload>
+    usage: /chadchat <reload|mute|unmute>
     permission: chadchat.admin
 permissions:
   chadchat.admin:
     description: Allows use of Chadchat admin commands
+    default: op
+  chadchat.bypass.mute:
+    description: Allows player to bypass mute restrictions
+    default: op
+  chadchat.bypass.rate-limit:
+    description: Allows player to bypass chat rate limits
     default: op

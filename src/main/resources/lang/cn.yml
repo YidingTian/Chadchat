@@ -1,8 +1,19 @@
 messages:
   too-many-messages: "你在 {seconds} 秒内发送的消息过多，请稍后再试。"
   too-many-characters: "你在 {seconds} 秒内发送的字符过多，请稍后再试。"
+  muted-temporary: "你已被禁言，剩余时间：{time}。"
+  muted-permanent: "你已被永久禁言。"
+
 command:
   no-permission: "你没有权限使用这个命令。"
-  usage: "用法: /chadchat reload"
-  unknown-subcommand: "未知子命令。用法: /chadchat reload"
+  usage: "用法: /chadchat reload | /chadchat mute <玩家> <时长|permanent> | /chadchat unmute <玩家>"
+  unknown-subcommand: "未知子命令。"
   reload-success: "Chadchat 配置与语言文件已重载。"
+  player-not-found: "未找到该玩家。"
+  mute-usage: "用法: /chadchat mute <玩家> <时长|permanent>"
+  unmute-usage: "用法: /chadchat unmute <玩家>"
+  invalid-duration: "无效的时长格式。示例: 10s, 5m, 1h, 7d, permanent"
+  mute-success-temp: "已将玩家 {player} 禁言 {time}。"
+  mute-success-permanent: "已将玩家 {player} 永久禁言。"
+  unmute-success: "已解除玩家 {player} 的禁言。"
+  player-not-muted: "该玩家当前未被禁言。"

@@ -1,9 +1,19 @@
 messages:
   too-many-messages: "You have sent too many messages in {seconds} seconds. Please try again later."
   too-many-characters: "You have sent too many characters in {seconds} seconds. Please try again later."
+  muted-temporary: "You are muted. Remaining time: {time}."
+  muted-permanent: "You are permanently muted."
 
 command:
   no-permission: "You do not have permission to use this command."
-  usage: "Usage: /chadchat reload"
-  unknown-subcommand: "Unknown subcommand. Usage: /chadchat reload"
+  usage: "Usage: /chadchat reload | /chadchat mute <player> <duration|permanent> | /chadchat unmute <player>"
+  unknown-subcommand: "Unknown subcommand."
   reload-success: "Chadchat config and language files have been reloaded."
+  player-not-found: "Player not found."
+  mute-usage: "Usage: /chadchat mute <player> <duration|permanent>"
+  unmute-usage: "Usage: /chadchat unmute <player>"
+  invalid-duration: "Invalid duration format. Examples: 10s, 5m, 1h, 7d, permanent"
+  mute-success-temp: "Player {player} has been muted for {time}."
+  mute-success-permanent: "Player {player} has been permanently muted."
+  unmute-success: "Player {player} has been unmuted."
+  player-not-muted: "That player is not muted."

@@ -52,6 +52,9 @@ public class MuteManager {
 		muteConfig.set(path, null);
 		saveMuteFile();
 	}
+	public boolean hasMuteRecord(UUID uuid) {
+		return muteConfig.contains("players." + uuid);
+	}
 	public boolean isMuted(UUID uuid) {
 		String path = "players." + uuid;
 		if (!muteConfig.contains(path)) {
@@ -72,5 +75,16 @@ public class MuteManager {
 	}
 	public String getReason(UUID uuid) {
 		return muteConfig.getString("players." + uuid + ".reason", "No reason");
+	}
+	public boolean isPermanentlyMuted(UUID uuid) {
+		return getMutedUntil(uuid) == -1;
+	}
+	public long getRemainingMuteMillis(UUID uuid) {
+		long mutedUntil = getMutedUntil(uuid);
+		if (mutedUntil == -1) {
+			return -1;
+		}
+		long remaining = mutedUntil - System.currentTimeMillis();
+		return Math.max(remaining, 0);
 	}
 }
