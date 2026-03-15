@@ -32,6 +32,7 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.reloadConfig();
 			plugin.getLanguageManager().loadLanguage();
 			plugin.getMuteManager().reloadMuteFile();
+			plugin.getHistoryManager().reloadHistoryFile();
 			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			plugin.restartMuteRefreshTask();
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));
@@ -68,6 +69,14 @@ public class ChadchatCommand implements CommandExecutor {
 			}
 			if (durationMillis == -1) {
 				plugin.getMuteManager().mutePlayer(targetUuid, targetName, -1, reason, operatorName);
+				plugin.getHistoryManager().addHistory(
+						"mute",
+						targetName,
+						targetUuid,
+						"permanent",
+						reason,
+						operatorName
+				);
 				if (target.isOnline() && target.getPlayer() != null) {
 					plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
 				}
@@ -82,6 +91,14 @@ public class ChadchatCommand implements CommandExecutor {
 			}
 			long mutedUntil = System.currentTimeMillis() + durationMillis;
 			plugin.getMuteManager().mutePlayer(targetUuid, targetName, mutedUntil, reason, operatorName);
+			plugin.getHistoryManager().addHistory(
+					"mute",
+					targetName,
+					targetUuid,
+					durationInput,
+					reason,
+					operatorName
+			);
 			if (target.isOnline() && target.getPlayer() != null) {
 				plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
 			}
@@ -112,6 +129,14 @@ public class ChadchatCommand implements CommandExecutor {
 				return true;
 			}
 			plugin.getMuteManager().unmutePlayer(targetUuid);
+			plugin.getHistoryManager().addHistory(
+					"unmute",
+					targetName,
+					targetUuid,
+					"",
+					"",
+					operatorName
+			);
 			if (target.isOnline() && target.getPlayer() != null) {
 				plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
 			}
@@ -181,6 +206,52 @@ public class ChadchatCommand implements CommandExecutor {
 							"{operator}", displayOperator
 					))
 			));
+			return true;
+		}
+		if (args[0].equalsIgnoreCase("history")) {
+			if (args.length < 2) {
+				sender.sendMessage(Component.text(lang.getMessage("command.history-usage")));
+				return true;
+			}
+			OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+			String targetName = target.getName() != null ? target.getName() : args[1];
+			sender.sendMessage(Component.text(lang.getMessage("command.history-header")));
+			sender.sendMessage(Component.text(
+					lang.getMessage("command.history-player", Map.of(
+							"{player}", targetName
+					))
+			));
+			java.util.List<java.util.Map<String, Object>> historyList =
+					plugin.getHistoryManager().getHistoryByPlayerName(targetName);
+			if (historyList.isEmpty()) {
+				sender.sendMessage(Component.text(lang.getMessage("command.history-empty")));
+				return true;
+			}
+			int total = historyList.size();
+			int startIndex = Math.max(0, total - 10);
+			int displayIndex = 1;
+			for (int i = startIndex; i < total; i++) {
+				Map<String, Object> entry = historyList.get(i);
+				String time = String.valueOf(entry.getOrDefault("time", "-"));
+				String action = String.valueOf(entry.getOrDefault("action", "-"));
+				String duration = String.valueOf(entry.getOrDefault("duration", ""));
+				String reason = String.valueOf(entry.getOrDefault("reason", ""));
+				String operator = String.valueOf(entry.getOrDefault("operator", ""));
+				String displayDuration = duration.isEmpty() ? "-" : duration;
+				String displayReason = reason.isEmpty() ? "-" : reason;
+				String displayOperator = operator.isEmpty() ? "-" : operator;
+				sender.sendMessage(Component.text(
+						lang.getMessage("command.history-entry", Map.of(
+								"{index}", String.valueOf(displayIndex),
+								"{time}", time,
+								"{action}", action,
+								"{duration}", displayDuration,
+								"{reason}", displayReason,
+								"{operator}", displayOperator
+						))
+				));
+				displayIndex++;
+			}
 			return true;
 		}
 		sender.sendMessage(Component.text(lang.getMessage("command.unknown-subcommand")));

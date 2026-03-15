@@ -8,7 +8,7 @@ messages:
 
 command:
   no-permission: "You do not have permission to use this command."
-  usage: "Usage: /chadchat reload | /chadchat mute <player> <duration|permanent> [reason] | /chadchat unmute <player> | /chadchat status <player>"
+  usage: "Usage: /chadchat reload | /chadchat mute <player> <duration|permanent> [reason] | /chadchat unmute <player> | /chadchat status <player> | /chadchat history <player>"
   unknown-subcommand: "Unknown subcommand."
   reload-success: "Chadchat config and language files have been reloaded."
   player-not-found: "Player not found."
@@ -29,3 +29,9 @@ command:
   status-remaining: "Remaining time: {time}"
   status-reason: "Reason: {reason}"
   status-operator: "Operator: {operator}"
+
+  history-usage: "Usage: /chadchat history <player>"
+  history-header: "===== History Query ====="
+  history-player: "Player: {player}"
+  history-empty: "No history found for that player."
+  history-entry: "{index}. [{time}] {action}, duration={duration}, reason={reason}, operator={operator}"

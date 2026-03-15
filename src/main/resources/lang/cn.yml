@@ -8,7 +8,7 @@ messages:
 
 command:
   no-permission: "你没有权限使用这个命令。"
-  usage: "用法: /chadchat reload | /chadchat mute <玩家> <时长|permanent> [原因] | /chadchat unmute <玩家> | /chadchat status <玩家>"
+  usage: "用法: /chadchat reload | /chadchat mute <玩家> <时长|permanent> [原因] | /chadchat unmute <玩家> | /chadchat status <玩家> | /chadchat history <玩家>"
   unknown-subcommand: "未知子命令。"
   reload-success: "Chadchat 配置与语言文件已重载。"
   player-not-found: "未找到该玩家。"
@@ -29,3 +29,9 @@ command:
   status-remaining: "剩余时间: {time}"
   status-reason: "原因: {reason}"
   status-operator: "执行者: {operator}"
+
+  history-usage: "用法: /chadchat history <玩家>"
+  history-header: "===== 历史记录查询 ====="
+  history-player: "玩家: {player}"
+  history-empty: "没有找到该玩家的历史记录。"
+  history-entry: "{index}. [{time}] {action}, 时长={duration}, 原因={reason}, 执行者={operator}"

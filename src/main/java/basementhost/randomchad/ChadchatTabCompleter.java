@@ -30,11 +30,15 @@ public class ChadchatTabCompleter implements TabCompleter {
 			if ("status".startsWith(input)) {
 				completions.add("status");
 			}
+			if ("history".startsWith(input)) {
+				completions.add("history");
+			}
 		}
 		if (args.length == 2 && (
 				args[0].equalsIgnoreCase("mute")
 						|| args[0].equalsIgnoreCase("unmute")
-						|| args[0].equalsIgnoreCase("status"))) {
+						|| args[0].equalsIgnoreCase("status")
+						|| args[0].equalsIgnoreCase("history"))) {
 			String input = args[1].toLowerCase();
 			for (Player player : Bukkit.getOnlinePlayers()) {
 				if (player.getName().toLowerCase().startsWith(input)) {

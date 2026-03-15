@@ -11,6 +11,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private MuteManager muteManager;
 	private MuteDisplayManager muteDisplayManager;
 	private BukkitTask muteRefreshTask;
+	private HistoryManager historyManager;
 	@Override
 	public void onEnable() {
 		getLogger().info("Chadchat 插件已启用！");
@@ -23,6 +24,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		// Mute Manager
 		this.muteManager = new MuteManager(this);
 		this.muteDisplayManager = new MuteDisplayManager(this);
+		this.historyManager = new HistoryManager(this);
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
@@ -57,6 +59,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 	public MuteDisplayManager getMuteDisplayManager() {
 		return muteDisplayManager;
+	}
+	public HistoryManager getHistoryManager() {
+		return historyManager;
 	}
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
