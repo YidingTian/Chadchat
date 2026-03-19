@@ -9,7 +9,7 @@ public class TextNormalizer {
 
 		String text = toHalfWidth(input);
 		text = text.toLowerCase();
-		text = replaceLeetCharacters(text);
+		// text = replaceLeetCharacters(text);
 		text = removeSeparatorsBetweenLetters(text);
 		text = collapseSpaces(text).trim();
 

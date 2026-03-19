@@ -73,6 +73,56 @@ public class ChatListener implements Listener {
 						+ ", original=\"" + moderationResult.getOriginalMessage() + "\""
 						+ ", normalized=\"" + moderationResult.getNormalizedMessage() + "\""
 		);
+		if (moderationResult.isFlagged()) {
+			plugin.getModerationLogManager().log(player, moderationResult);
+			player.sendMessage(Component.text(
+					"§c[警告] 你的消息触发了聊天审核："
+							+ moderationResult.getCategory()
+							+ " (分数: " + moderationResult.getScore() + ")"
+			));
+			if (moderationResult.shouldReplace()) {
+				event.message(Component.text(moderationResult.getFinalMessage()));
+				int strikeCount = plugin.getModerationStrikeManager().addStrike(player.getUniqueId());
+				plugin.getLogger().info("Moderation strike count for " + player.getName() + ": " + strikeCount);
+				if (plugin.getConfig().getBoolean("moderation.auto-mute.enabled", false)) {
+					AutoMuteStage stage = plugin.findMatchingAutoMuteStage(strikeCount);
+					if (stage != null && !plugin.getMuteManager().isMuted(player.getUniqueId())) {
+						long mutedUntil = System.currentTimeMillis() + (stage.getDurationSeconds() * 1000L);
+						String operatorName = plugin.getConfig().getString("moderation.auto-mute.operator-name", "AutoModeration");
+						plugin.getMuteManager().mutePlayer(
+								player.getUniqueId(),
+								player.getName(),
+								mutedUntil,
+								stage.getReason(),
+								operatorName
+						);
+						player.sendMessage(Component.text(
+								"§c你已因累计聊天违规达到 " + strikeCount + " 次，被自动禁言。"
+						));
+						plugin.getLogger().info(
+								"Auto-muted player " + player.getName()
+										+ " at strike count " + strikeCount
+										+ " for " + stage.getDurationSeconds() + " seconds."
+						);
+						String strikeAfterMuteMode = plugin.getConfig().getString(
+								"moderation.auto-mute.strike-after-mute.mode",
+								"reset"
+						);
+						if ("reset".equalsIgnoreCase(strikeAfterMuteMode)) {
+							plugin.getModerationStrikeManager().resetStrikes(player.getUniqueId());
+						} else if ("set".equalsIgnoreCase(strikeAfterMuteMode)) {
+							int strikeAfterMuteValue = plugin.getConfig().getInt(
+									"moderation.auto-mute.strike-after-mute.value",
+									0
+							);
+							plugin.getModerationStrikeManager().setStrikes(player.getUniqueId(), strikeAfterMuteValue);
+						} else if ("keep".equalsIgnoreCase(strikeAfterMuteMode)) {
+							// do nothing
+						}
+					}
+				}
+			}
+		}
 
 		if (player.hasPermission("chadchat.bypass.rate-limit")) {
 			return;

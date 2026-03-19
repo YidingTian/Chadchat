@@ -24,3 +24,25 @@ mute:
     # direct = Use this plugin for prefix
     # placeholder = Use papi for prefix, support for other plugins such as tab
   refresh-interval-seconds: 5
+
+moderation:
+  auto-mute:
+    enabled: true
+    operator-name: "AutoModeration"
+    strike-after-mute:
+      mode: "set"
+      value: 3
+    stages:
+      - threshold: 5
+        duration-seconds: 30
+        reason: "Auto mute: reached 5 moderation strikes"
+      - threshold: 10
+        duration-seconds: 60
+        reason: "Auto mute: reached 10 moderation strikes"
+      - threshold: 15
+        duration-seconds: 1800
+        reason: "Auto mute: reached 15 moderation strikes"
+  strike-decay:
+    enabled: true
+    interval-seconds: 10
+    amount: 1

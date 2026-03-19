@@ -2,6 +2,9 @@ package basementhost.randomchad;
 
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 //TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
 // click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
@@ -13,11 +16,16 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private BukkitTask muteRefreshTask;
 	private HistoryManager historyManager;
 	private ModerationService moderationService;
+	private ModerationLogManager moderationLogManager;
+	private ModerationStrikeManager moderationStrikeManager;
+	private java.util.List<AutoMuteStage> autoMuteStages;
+	private WordListManager wordListManager;
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
 		// Default Config & lang files
 		saveDefaultConfig();
+		autoMuteStages = loadAutoMuteStages();
 		this.languageManager = new LanguageManager(this);
 		this.languageManager.loadLanguage();
 		// ChatListener
@@ -26,10 +34,15 @@ public final class ChadchatPlugin extends JavaPlugin {
 		this.muteManager = new MuteManager(this);
 		this.muteDisplayManager = new MuteDisplayManager(this);
 		this.historyManager = new HistoryManager(this);
-		moderationService = new LocalModerationService();
+		moderationLogManager = new ModerationLogManager(this);
+		wordListManager = new WordListManager(this);
+		wordListManager.load();
+		moderationService = new LocalModerationService(this);
+		moderationStrikeManager = new ModerationStrikeManager();
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
+		startStrikeDecayTask();
 		// commands
 		if (getCommand("chadchat") != null) {
 			getCommand("chadchat").setExecutor(new ChadchatCommand(this));
@@ -68,6 +81,18 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public ModerationService getModerationService() {
 		return moderationService;
 	}
+	public ModerationLogManager getModerationLogManager() {
+		return moderationLogManager;
+	}
+	public ModerationStrikeManager getModerationStrikeManager() {
+		return moderationStrikeManager;
+	}
+	public List<AutoMuteStage> getAutoMuteStages() {
+		return autoMuteStages;
+	}
+	public WordListManager getWordListManager() {
+		return wordListManager;
+	}
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
@@ -75,5 +100,67 @@ public final class ChadchatPlugin extends JavaPlugin {
 		int intervalSeconds = Math.max(1, getConfig().getInt("mute.refresh-interval-seconds", 5));
 		long intervalTicks = intervalSeconds * 20L;
 		muteRefreshTask = new MuteRefreshTask(this).runTaskTimer(this, intervalTicks, intervalTicks);
+	}
+
+	private List<AutoMuteStage> loadAutoMuteStages() {
+		List<AutoMuteStage> stages = new ArrayList<>();
+		List<?> rawList = getConfig().getList("moderation.auto-mute.stages");
+		if (rawList == null) {
+			return stages;
+		}
+		for (Object obj : rawList) {
+			if (!(obj instanceof java.util.Map<?, ?> map)) {
+				continue;
+			}
+			Object thresholdObj = map.get("threshold");
+			Object durationObj = map.get("duration-seconds");
+			Object reasonObj = map.get("reason");
+			if (!(thresholdObj instanceof Number) || !(durationObj instanceof Number)) {
+				continue;
+			}
+			int threshold = ((Number) thresholdObj).intValue();
+			long durationSeconds = ((Number) durationObj).longValue();
+			String reason = reasonObj == null ? "Triggered automatic moderation mute" : reasonObj.toString();
+			stages.add(new AutoMuteStage(threshold, durationSeconds, reason));
+		}
+		stages.sort(Comparator.comparingInt(AutoMuteStage::getThreshold));
+		return stages;
+	}
+
+	public AutoMuteStage findMatchingAutoMuteStage(int strikeCount) {
+		AutoMuteStage matched = null;
+		for (AutoMuteStage stage : autoMuteStages) {
+			if (strikeCount >= stage.getThreshold()) {
+				matched = stage;
+			}
+		}
+		return matched;
+	}
+
+	private void startStrikeDecayTask() {
+		if (!getConfig().getBoolean("moderation.strike-decay.enabled", false)) {
+			getLogger().info("Strike decay is disabled.");
+			return;
+		}
+		int intervalSeconds = getConfig().getInt("moderation.strike-decay.interval-seconds", 180);
+		int amount = getConfig().getInt("moderation.strike-decay.amount", 1);
+		if (intervalSeconds <= 0 || amount <= 0) {
+			getLogger().warning("Invalid strike decay configuration. Task not started.");
+			return;
+		}
+		long intervalTicks = intervalSeconds * 20L;
+		getServer().getScheduler().runTaskTimer(this, () -> {
+			for (org.bukkit.entity.Player onlinePlayer : getServer().getOnlinePlayers()) {
+				int before = moderationStrikeManager.getStrikes(onlinePlayer.getUniqueId());
+				int after = moderationStrikeManager.reduceStrikes(onlinePlayer.getUniqueId(), amount);
+				if (before != after) {
+					getLogger().info(
+							"Strike decay for " + onlinePlayer.getName()
+									+ ": " + before + " -> " + after
+					);
+				}
+			}
+		}, intervalTicks, intervalTicks);
+		getLogger().info("Strike decay task started: every " + intervalSeconds + " seconds, reduce by " + amount + ".");
 	}
 }
