@@ -11,6 +11,7 @@ import org.bukkit.event.Listener;
 import java.util.Map;
 
 public class ChatListener implements Listener {
+
 	private final ChadchatPlugin plugin;
 
 	public ChatListener(ChadchatPlugin plugin) {
@@ -123,7 +124,7 @@ public class ChatListener implements Listener {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
-			applyFlaggedResult(player, moderationResult);
+			applyFlaggedResult(player, plainMessage, moderationResult);
 			if (moderationResult.shouldReplace()) {
 				event.message(Component.text(moderationResult.getFinalMessage()));
 			}
@@ -137,7 +138,7 @@ public class ChatListener implements Listener {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
-			applyFlaggedResult(player, moderationResult);
+			applyFlaggedResult(player, plainMessage, moderationResult);
 		}
 
 		String finalMessage = moderationResult.shouldReplace()
@@ -148,6 +149,10 @@ public class ChatListener implements Listener {
 	}
 
 	private void logModerationResult(Player player, ModerationResult moderationResult) {
+		if (!plugin.isDebugSectionEnabled("moderation-result")) {
+			return;
+		}
+
 		plugin.getLogger().info(
 				"Moderation result: player=" + player.getName()
 						+ ", category=" + moderationResult.getCategory()
@@ -157,14 +162,11 @@ public class ChatListener implements Listener {
 		);
 	}
 
-	private void applyFlaggedResult(Player player, ModerationResult moderationResult) {
+	private void applyFlaggedResult(Player player, String originalMessage, ModerationResult moderationResult) {
 		plugin.getModerationLogManager().log(player, moderationResult);
 
-		player.sendMessage(Component.text(
-				"§c[警告] 你的消息触发了聊天审核："
-						+ moderationResult.getCategory()
-						+ " (分数: " + moderationResult.getScore() + ")"
-		));
+		sendGenericModerationWarning(player);
+		notifyStaffReview(player, originalMessage, moderationResult);
 
 		int strikeCount = plugin.getModerationStrikeManager().addStrike(player.getUniqueId());
 		plugin.getLogger().info("Moderation strike count for " + player.getName() + ": " + strikeCount);
@@ -184,7 +186,10 @@ public class ChatListener implements Listener {
 				);
 
 				player.sendMessage(Component.text(
-						"§c你已因累计聊天违规达到 " + strikeCount + " 次，被自动禁言。"
+						plugin.getLanguageManager().getMessage(
+								"messages.auto-muted",
+								Map.of("{strikes}", String.valueOf(strikeCount))
+						)
 				));
 
 				plugin.getLogger().info(
@@ -209,6 +214,52 @@ public class ChatListener implements Listener {
 				}
 			}
 		}
+	}
+
+	private void sendGenericModerationWarning(Player player) {
+		player.sendMessage(Component.text(
+				plugin.getLanguageManager().getMessage("messages.chat-review-warning")
+		));
+	}
+
+	private void notifyStaffReview(Player player, String originalMessage, ModerationResult moderationResult) {
+		if (!plugin.getConfig().getBoolean("staff-review.enabled", true)) {
+			return;
+		}
+
+		String permission = plugin.getConfig().getString(
+				"staff-review.permission",
+				"chadchat.notify.review"
+		);
+
+		boolean notifySelf = plugin.getConfig().getBoolean("staff-review.notify-self", false);
+
+		for (Player online : Bukkit.getOnlinePlayers()) {
+			if (!online.hasPermission(permission)) {
+				continue;
+			}
+
+			if (!notifySelf && online.getUniqueId().equals(player.getUniqueId())) {
+				continue;
+			}
+
+			String message = plugin.getLanguageManager().getMessage(
+					"messages.staff-review-notification",
+					Map.of(
+							"{player}", player.getName(),
+							"{category}", String.valueOf(moderationResult.getCategory()),
+							"{score}", String.valueOf(moderationResult.getScore()),
+							"{reason}", safe(moderationResult.getReason()),
+							"{message}", originalMessage == null ? "" : originalMessage
+					)
+			);
+
+			online.sendMessage(Component.text(message));
+		}
+	}
+
+	private String safe(String text) {
+		return text == null ? "" : text;
 	}
 
 	private void broadcastPlayerMessage(Player player, String message) {

@@ -5,6 +5,9 @@ messages:
   muted-permanent: "You are permanently muted."
   muted-temporary-with-reason: "You are muted. Remaining time: {time}. Reason: {reason}"
   muted-permanent-with-reason: "You are permanently muted. Reason: {reason}"
+  chat-review-warning: "§cYour message did not pass chat moderation."
+  auto-muted: "§cYou have been automatically muted after reaching {strikes} chat moderation strikes."
+  staff-review-notification: "§8[§cReview§8] §7Player: §f{player} §8| §7Category: §f{category} §8| §7Score: §f{score} §8| §7Reason: §f{reason} §8| §7Original: §f{message}"
 
 command:
   no-permission: "You do not have permission to use this command."

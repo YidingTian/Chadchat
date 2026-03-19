@@ -1,4 +1,12 @@
 language: en
+
+debug:
+  enabled: false
+  local-match: false
+  ai-raw-response: false
+  moderation-result: true
+  strike-decay: false
+
 chat-limits:
   messages:
     enabled: true
@@ -46,6 +54,12 @@ moderation:
     enabled: true
     interval-seconds: 10
     amount: 1
+
+staff-review:
+  enabled: true
+  permission: "chadchat.notify.review"
+  notify-self: false
+
 
 ai-moderation:
   enabled: false

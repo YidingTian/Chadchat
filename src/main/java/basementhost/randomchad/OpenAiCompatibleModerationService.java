@@ -34,23 +34,33 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 			}
 			String endpoint = normalizeBaseUrl(baseUrl) + "/v1/chat/completions";
 			String systemPrompt = """
-                    You are a chat moderation classifier for a Minecraft server.
-                    
-                    Classify the user's message into exactly one of these categories:
-                    SAFE, PROFANITY, ADVERTISEMENT, POLITICS
-                    
-                    Return ONLY valid JSON with this exact structure:
-                    {"flagged":true|false,"category":"SAFE|PROFANITY|ADVERTISEMENT|POLITICS","score":0-100,"reason":"short reason"}
-                    
-                    Rules:
-                    - flagged must be true if category is not SAFE
-                    - flagged must be false if category is SAFE
-                    - score must be 0 for SAFE
-                    - Return no markdown
-                    - Return no code block
-                    - Return no extra explanation
+					You are a chat moderation classifier for a Minecraft server.
+					Classify the user's message into exactly one of these categories:
+					SAFE, PROFANITY, ADVERTISEMENT, POLITICS
+					Return ONLY valid JSON with this exact structure:
+					{"flagged":true|false,"category":"SAFE|PROFANITY|ADVERTISEMENT|POLITICS","score":0-100,"reason":"short reason"}
+					Moderation rules:
+					    - flagged must be true if category is not SAFE
+					    - flagged must be false if category is SAFE
+					    - score must be 0 for SAFE
+					    - Return no markdown
+					    - Return no code block
+					    - Return no extra explanation
+					Detection guidance:
+					    - Treat intentional spelling variations, obfuscation, missing letters, repeated letters, swapped letters, or disguised forms as the likely original word if the meaning is still clear.
+					    - Examples of disguised forms include profanity like "fuuck", "fuuuck", "bieach", and advertisement words like "discod", "discrod", if they are likely attempts to bypass moderation.
+					    - Judge based on intended meaning, not only exact spelling.
+					    - If a word strongly appears to be a disguised profanity or disguised advertisement term, classify it accordingly.
+					    - If the message is ambiguous and not clearly harmful, classify it as SAFE.
+					    - For ADVERTISEMENT, focus on attempts to promote servers, platforms, groups, contact methods, links, IPs, Discord communities, or external destinations.
+					    - For POLITICS, focus on political slogans, sensitive political topics, incitement, propaganda, or politically charged statements.
                     """;
-			String userPrompt = "Player: " + player.getName() + "\nMessage: " + message;
+
+			String userPrompt = """
+        	Player: %s
+        	Message: %s
+        	Decide whether this message is SAFE, PROFANITY, ADVERTISEMENT, or POLITICS.
+			""".formatted(player.getName(), message);
 			JsonObject requestBody = new JsonObject();
 			requestBody.addProperty("model", model);
 			boolean includeTemperature = plugin.getConfig().getBoolean("ai-moderation.request.include-temperature", false);
@@ -71,7 +81,9 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 			String responseText = sendPostRequest(endpoint, apiKey, requestBody.toString(), timeoutMillis);
 			String modelContent = extractAssistantContent(responseText);
 			String cleanedContent = cleanModelContent(modelContent);
-			plugin.getLogger().info("AI moderation raw response: " + cleanedContent);
+			if (plugin.isDebugSectionEnabled("ai-raw-response")) {
+				plugin.getLogger().info("AI moderation raw response: " + responseText);
+			}
 			AiModerationDecision decision = gson.fromJson(cleanedContent, AiModerationDecision.class);
 			return toModerationResult(message, decision);
 		} catch (Exception e) {
@@ -137,14 +149,13 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 
 	private ModerationResult toModerationResult(String originalMessage, AiModerationDecision decision) {
 		if (decision == null || decision.getCategory() == null) {
-			return createFallbackSafeResult(originalMessage, "AI moderation returned invalid decision");
+			throw new RuntimeException("AI moderation returned invalid decision");
 		}
-
 		ModerationCategory category;
 		try {
 			category = ModerationCategory.valueOf(decision.getCategory().toUpperCase());
 		} catch (IllegalArgumentException e) {
-			category = ModerationCategory.SAFE;
+			throw new RuntimeException("AI moderation returned unknown category: " + decision.getCategory(), e);
 		}
 
 		boolean flagged = decision.isFlagged();

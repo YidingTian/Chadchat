@@ -20,3 +20,6 @@ permissions:
   chadchat.bypass.rate-limit:
     description: Allows player to bypass chat rate limits
     default: op
+  chadchat.notify.review:
+    description: Receive staff chat moderation review notifications
+    default: op

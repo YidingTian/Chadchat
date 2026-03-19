@@ -5,6 +5,9 @@ messages:
   muted-permanent: "你已被永久禁言。"
   muted-temporary-with-reason: "你已被禁言，剩余时间：{time}。原因：{reason}"
   muted-permanent-with-reason: "你已被永久禁言。原因：{reason}"
+  chat-review-warning: "§c你的消息未通过聊天规则检查。"
+  auto-muted: "§c你已因累计聊天违规达到 {strikes} 次，被自动禁言。"
+  staff-review-notification: "§8[§c审核§8] §7玩家: §f{player} §8| §7分类: §f{category} §8| §7分数: §f{score} §8| §7原因: §f{reason} §8| §7原文: §f{message}"
 
 command:
   no-permission: "你没有权限使用这个命令。"

@@ -16,6 +16,19 @@ public class TextNormalizer {
 		return text;
 	}
 
+	public String normalizeKeepingSpaces(String input) {
+		if (input == null || input.isEmpty()) {
+			return "";
+		}
+
+		String text = toHalfWidth(input);
+		text = text.toLowerCase();
+		// text = replaceLeetCharacters(text);
+		text = collapseSpaces(text).trim();
+
+		return text;
+	}
+
 	private String toHalfWidth(String input) {
 		StringBuilder sb = new StringBuilder();
 

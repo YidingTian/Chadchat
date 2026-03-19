@@ -101,6 +101,15 @@ public final class ChadchatPlugin extends JavaPlugin {
 		autoMuteStages = loadAutoMuteStages();
 		restartStrikeDecayTask();
 	}
+	public boolean isDebugEnabled() {
+		return getConfig().getBoolean("debug.enabled", false);
+	}
+	public boolean isDebugSectionEnabled(String key) {
+		if (!isDebugEnabled()) {
+			return false;
+		}
+		return getConfig().getBoolean("debug." + key, false);
+	}
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
@@ -166,7 +175,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 				int before = moderationStrikeManager.getStrikes(onlinePlayer.getUniqueId());
 				int after = moderationStrikeManager.reduceStrikes(onlinePlayer.getUniqueId(), amount);
 
-				if (before != after) {
+				if (before != after && isDebugSectionEnabled("strike-decay")) {
 					getLogger().info(
 							"Strike decay for " + onlinePlayer.getName()
 									+ ": " + before + " -> " + after

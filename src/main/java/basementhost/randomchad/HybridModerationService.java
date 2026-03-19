@@ -30,6 +30,7 @@ public class HybridModerationService implements ModerationService {
 
 		if (mode == ModerationMode.AI_ALL) {
 			ModerationResult localResult = localModerationService.moderate(player, message);
+
 			try {
 				return aiModerationService.moderate(player, message);
 			} catch (Exception e) {
@@ -43,13 +44,11 @@ public class HybridModerationService implements ModerationService {
 			return localResult;
 		}
 
-		ModerationResult aiResult = aiModerationService.moderate(player, message);
-
-		if (aiResult.getCategory() == ModerationCategory.SAFE && localResult.isFlagged()) {
-			return localResult;
+		try {
+			return aiModerationService.moderate(player, message);
+		} catch (Exception e) {
+			return applyFallback(player, message, localResult, e);
 		}
-
-		return aiResult;
 	}
 
 	public ModerationMode getModerationMode() {
@@ -79,7 +78,7 @@ public class HybridModerationService implements ModerationService {
 			return true;
 		}
 
-		ModerationResult localResult = localModerationService.moderate(player, message);
+		ModerationResult localResult = localModerationService.moderateSilently(player, message);
 		return shouldSendToAi(localResult);
 	}
 
@@ -97,6 +96,8 @@ public class HybridModerationService implements ModerationService {
 
 			if (mode == ModerationMode.AI_ALL) {
 				ModerationResult localResult = localModerationService.moderate(player, message);
+				plugin.getLogger().info("AI_ALL mode prepared local fallback result: category=" + localResult.getCategory());
+
 				try {
 					return aiModerationService.moderate(player, message);
 				} catch (Exception e) {
@@ -111,13 +112,7 @@ public class HybridModerationService implements ModerationService {
 			}
 
 			try {
-				ModerationResult aiResult = aiModerationService.moderate(player, message);
-
-				if (aiResult.getCategory() == ModerationCategory.SAFE && localResult.isFlagged()) {
-					return localResult;
-				}
-
-				return aiResult;
+				return aiModerationService.moderate(player, message);
 			} catch (Exception e) {
 				return applyFallback(player, message, localResult, e);
 			}
@@ -126,10 +121,12 @@ public class HybridModerationService implements ModerationService {
 
 	private boolean shouldSendToAi(ModerationResult localResult) {
 		boolean reviewSafeMessages = plugin.getConfig().getBoolean("ai-moderation.trigger.review-safe-messages", false);
-		int minLocalScore = plugin.getConfig().getInt("ai-moderation.trigger.min-local-score", 70);
 
-		return (localResult.isFlagged() && localResult.getScore() >= minLocalScore)
-				|| (reviewSafeMessages && !localResult.isFlagged());
+		if (localResult.isFlagged()) {
+			return true;
+		}
+
+		return reviewSafeMessages;
 	}
 
 	private ModerationResult applyFallback(Player player, String message, ModerationResult localResult, Exception e) {
