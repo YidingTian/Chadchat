@@ -33,6 +33,8 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.getLanguageManager().loadLanguage();
 			plugin.getMuteManager().reloadMuteFile();
 			plugin.getHistoryManager().reloadHistoryFile();
+			plugin.getWordListManager().load();
+			plugin.reloadModerationSettings();
 			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			plugin.restartMuteRefreshTask();
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));

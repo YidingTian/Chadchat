@@ -2,6 +2,7 @@ package basementhost.randomchad;
 
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -20,6 +21,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private ModerationStrikeManager moderationStrikeManager;
 	private java.util.List<AutoMuteStage> autoMuteStages;
 	private WordListManager wordListManager;
+	private BukkitTask strikeDecayTask;
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
@@ -93,6 +95,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public WordListManager getWordListManager() {
 		return wordListManager;
 	}
+	public void reloadModerationSettings() {
+		autoMuteStages = loadAutoMuteStages();
+		restartStrikeDecayTask();
+	}
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
@@ -142,17 +148,22 @@ public final class ChadchatPlugin extends JavaPlugin {
 			getLogger().info("Strike decay is disabled.");
 			return;
 		}
+
 		int intervalSeconds = getConfig().getInt("moderation.strike-decay.interval-seconds", 180);
 		int amount = getConfig().getInt("moderation.strike-decay.amount", 1);
+
 		if (intervalSeconds <= 0 || amount <= 0) {
 			getLogger().warning("Invalid strike decay configuration. Task not started.");
 			return;
 		}
+
 		long intervalTicks = intervalSeconds * 20L;
-		getServer().getScheduler().runTaskTimer(this, () -> {
+
+		strikeDecayTask = getServer().getScheduler().runTaskTimer(this, () -> {
 			for (org.bukkit.entity.Player onlinePlayer : getServer().getOnlinePlayers()) {
 				int before = moderationStrikeManager.getStrikes(onlinePlayer.getUniqueId());
 				int after = moderationStrikeManager.reduceStrikes(onlinePlayer.getUniqueId(), amount);
+
 				if (before != after) {
 					getLogger().info(
 							"Strike decay for " + onlinePlayer.getName()
@@ -161,6 +172,15 @@ public final class ChadchatPlugin extends JavaPlugin {
 				}
 			}
 		}, intervalTicks, intervalTicks);
+
 		getLogger().info("Strike decay task started: every " + intervalSeconds + " seconds, reduce by " + amount + ".");
+	}
+
+	public void restartStrikeDecayTask() {
+		if (strikeDecayTask != null) {
+			strikeDecayTask.cancel();
+			strikeDecayTask = null;
+		}
+		startStrikeDecayTask();
 	}
 }

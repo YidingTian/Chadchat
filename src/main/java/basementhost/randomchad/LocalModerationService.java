@@ -27,8 +27,9 @@ public class LocalModerationService implements ModerationService {
 	public ModerationResult moderate(Player player, String message) {
 		String normalized = textNormalizer.normalize(message);
 
-		Set<String> profanityWords = plugin.getWordListManager().getProfanityWords();
-		Set<String> solicitationWords = plugin.getWordListManager().getSolicitationWords();
+		Set<String> profanityWords = plugin.getWordListManager().getWords(ModerationCategory.PROFANITY);
+		Set<String> advertisementWords = plugin.getWordListManager().getWords(ModerationCategory.ADVERTISEMENT);
+		Set<String> politicsWords = plugin.getWordListManager().getWords(ModerationCategory.POLITICS);
 
 		if (containsWord(normalized, profanityWords)) {
 			return new ModerationResult(
@@ -43,39 +44,26 @@ public class LocalModerationService implements ModerationService {
 			);
 		}
 
-		if (containsWord(normalized, solicitationWords)) {
-			return new ModerationResult(
-					true,
-					true,
-					ModerationCategory.SOLICITATION,
-					80,
-					"Detected solicitation keyword",
-					message,
-					normalized,
-					"***"
-			);
-		}
-
-		if (containsUrl(message) || containsUrl(normalized)) {
+		if (containsWord(normalized, advertisementWords) || containsUrl(message) || containsUrl(normalized) || containsIp(message) || containsIp(normalized)) {
 			return new ModerationResult(
 					true,
 					true,
 					ModerationCategory.ADVERTISEMENT,
 					85,
-					"Detected advertisement or link",
+					"Detected advertisement-related content",
 					message,
 					normalized,
 					"***"
 			);
 		}
 
-		if (containsIp(message) || containsIp(normalized)) {
+		if (containsWord(normalized, politicsWords)) {
 			return new ModerationResult(
 					true,
 					true,
-					ModerationCategory.SERVER_PROMOTION,
+					ModerationCategory.POLITICS,
 					85,
-					"Detected server IP promotion",
+					"Detected political content",
 					message,
 					normalized,
 					"***"
