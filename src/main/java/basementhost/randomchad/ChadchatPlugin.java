@@ -12,9 +12,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private MuteDisplayManager muteDisplayManager;
 	private BukkitTask muteRefreshTask;
 	private HistoryManager historyManager;
+	private ModerationService moderationService;
 	@Override
 	public void onEnable() {
-		getLogger().info("Chadchat 插件已启用！");
+		getLogger().info("[Chadchat] Loaded！");
 		// Default Config & lang files
 		saveDefaultConfig();
 		this.languageManager = new LanguageManager(this);
@@ -25,6 +26,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		this.muteManager = new MuteManager(this);
 		this.muteDisplayManager = new MuteDisplayManager(this);
 		this.historyManager = new HistoryManager(this);
+		moderationService = new LocalModerationService();
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
@@ -35,18 +37,18 @@ public final class ChadchatPlugin extends JavaPlugin {
 		}
 		if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
 			new ChadchatPlaceholderExpansion(this).register();
-			getLogger().info("已成功注册 PlaceholderAPI 占位符。");
+			getLogger().info("[Chadchat] PlaceholderAPI hooked successfully。");
 		}
 		this.muteDisplayManager.refreshAllOnlinePlayers();
 		restartMuteRefreshTask();
-		getLogger().info("Chadchat 插件已启用！");
+		getLogger().info("[Chadchat] Plugin enabled！");
 	}
 	@Override
 	public void onDisable() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
 		}
-		getLogger().info("Chadchat 插件已禁用！");
+		getLogger().info("[Chadchat] Plugin Disabled！");
 	}
 	public ChatRateLimiter getChatRateLimiter() {
 		return chatRateLimiter;
@@ -62,6 +64,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 	public HistoryManager getHistoryManager() {
 		return historyManager;
+	}
+	public ModerationService getModerationService() {
+		return moderationService;
 	}
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
