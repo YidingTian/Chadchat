@@ -84,7 +84,9 @@ public class LocalModerationService implements ModerationService {
 
 	private boolean containsWord(String text, Set<String> words) {
 		for (String word : words) {
-			if (text.contains(word)) {
+			String normalizedWord = textNormalizer.normalize(word);
+			if (!normalizedWord.isEmpty() && text.contains(normalizedWord)) {
+				plugin.getLogger().info("Local moderation matched word=\"" + normalizedWord + "\"");
 				return true;
 			}
 		}

@@ -39,7 +39,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 		moderationLogManager = new ModerationLogManager(this);
 		wordListManager = new WordListManager(this);
 		wordListManager.load();
-		moderationService = new LocalModerationService(this);
+		LocalModerationService localModerationService = new LocalModerationService(this);
+		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
+		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
 		moderationStrikeManager = new ModerationStrikeManager();
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
