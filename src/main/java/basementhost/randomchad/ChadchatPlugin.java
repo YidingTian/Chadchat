@@ -1,5 +1,7 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.translation.TranslationMessageRegistry;
+import basementhost.randomchad.translation.TranslationProfileManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -24,6 +26,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private BukkitTask strikeDecayTask;
 	private ModerationActionHandler moderationActionHandler;
 	private WhitelistManager whitelistManager;
+	private TranslationProfileManager translationProfileManager;
+	private TranslationMessageRegistry translationMessageRegistry;
+
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
@@ -32,8 +37,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 		autoMuteStages = loadAutoMuteStages();
 		this.languageManager = new LanguageManager(this);
 		this.languageManager.loadLanguage();
+
 		// ChatListener
 		this.chatRateLimiter = new ChatRateLimiter(this);
+
 		// Mute Manager
 		this.muteManager = new MuteManager(this);
 		this.muteDisplayManager = new MuteDisplayManager(this);
@@ -44,27 +51,36 @@ public final class ChadchatPlugin extends JavaPlugin {
 		wordListManager.load();
 		whitelistManager = new WhitelistManager(this);
 		whitelistManager.load();
+
+		translationProfileManager = new TranslationProfileManager(this);
+		translationMessageRegistry = new TranslationMessageRegistry(this);
+
 		LocalModerationService localModerationService = new LocalModerationService(this);
 		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
 		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
 		moderationStrikeManager = new ModerationStrikeManager();
+
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
 		startStrikeDecayTask();
+
 		// commands
 		if (getCommand("chadchat") != null) {
 			getCommand("chadchat").setExecutor(new ChadchatCommand(this));
-			getCommand("chadchat").setTabCompleter(new ChadchatTabCompleter());
+			getCommand("chadchat").setTabCompleter(new ChadchatTabCompleter(this));
 		}
+
 		if (getServer().getPluginManager().getPlugin("PlaceholderAPI") != null) {
 			new ChadchatPlaceholderExpansion(this).register();
 			getLogger().info("[Chadchat] PlaceholderAPI hooked successfully。");
 		}
+
 		this.muteDisplayManager.refreshAllOnlinePlayers();
 		restartMuteRefreshTask();
 		getLogger().info("[Chadchat] Plugin enabled！");
 	}
+
 	@Override
 	public void onDisable() {
 		if (muteRefreshTask != null) {
@@ -75,55 +91,83 @@ public final class ChadchatPlugin extends JavaPlugin {
 		}
 		getLogger().info("[Chadchat] Plugin Disabled！");
 	}
+
 	public ChatRateLimiter getChatRateLimiter() {
 		return chatRateLimiter;
 	}
+
 	public LanguageManager getLanguageManager() {
 		return languageManager;
 	}
+
 	public MuteManager getMuteManager() {
 		return muteManager;
 	}
+
 	public MuteDisplayManager getMuteDisplayManager() {
 		return muteDisplayManager;
 	}
+
 	public HistoryManager getHistoryManager() {
 		return historyManager;
 	}
+
 	public ModerationService getModerationService() {
 		return moderationService;
 	}
+
 	public ModerationLogManager getModerationLogManager() {
 		return moderationLogManager;
 	}
+
 	public ModerationStrikeManager getModerationStrikeManager() {
 		return moderationStrikeManager;
 	}
+
 	public List<AutoMuteStage> getAutoMuteStages() {
 		return autoMuteStages;
 	}
+
 	public WordListManager getWordListManager() {
 		return wordListManager;
 	}
+
+	public TranslationProfileManager getTranslationProfileManager() {
+		return translationProfileManager;
+	}
+
 	public void reloadModerationSettings() {
 		autoMuteStages = loadAutoMuteStages();
 		restartStrikeDecayTask();
 	}
+
 	public ModerationActionHandler getModerationActionHandler() {
 		return moderationActionHandler;
 	}
+
 	public WhitelistManager getWhitelistManager() {
 		return whitelistManager;
 	}
+
+	public TranslationMessageRegistry getTranslationMessageRegistry() {
+		return translationMessageRegistry;
+	}
+
+	public String getChatFormat() {
+		return getConfig().getString("chat.format", "{translate_button} {player_name}: {message}");
+	}
+
 	public boolean isDebugEnabled() {
 		return getConfig().getBoolean("debug.enabled", false);
 	}
+
 	public boolean isDebugSectionEnabled(String key) {
 		if (!isDebugEnabled()) {
 			return false;
 		}
 		return getConfig().getBoolean("debug." + key, false);
 	}
+
 	public void restartMuteRefreshTask() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();

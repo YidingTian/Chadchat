@@ -58,6 +58,7 @@ translation:
   processing: "翻译中..."
   failed: "翻译失败. 请稍后重试."
   result-format: "&7[翻译 -> {language}] &f{text}"
+  view-usage: "Usage: /chadchat translate view <messageId>"
   not-found: "This message is no longer available for translation."
   too-long: "This message is too long to translate."
   disabled: "Translation is currently disabled."

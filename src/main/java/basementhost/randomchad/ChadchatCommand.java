@@ -1,5 +1,8 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.translation.TranslatableMessage;
+import basementhost.randomchad.translation.TranslationProfile;
+import basementhost.randomchad.translation.TranslationProfileManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -7,27 +10,37 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+
 import java.util.Map;
 import java.util.UUID;
 
 // Handle commands
 public class ChadchatCommand implements CommandExecutor {
 	private final ChadchatPlugin plugin;
+
 	public ChadchatCommand(ChadchatPlugin plugin) {
 		this.plugin = plugin;
 	}
+
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 		LanguageManager lang = plugin.getLanguageManager();
 		String operatorName = (sender instanceof Player) ? sender.getName() : "CONSOLE";
-		if (!sender.hasPermission("chadchat.admin")) {
-			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
-			return true;
-		}
+
 		if (args.length == 0) {
 			sender.sendMessage(Component.text(lang.getMessage("command.usage")));
 			return true;
 		}
+
+		if (args[0].equalsIgnoreCase("translate")) {
+			return handleTranslateCommand(sender, args, lang);
+		}
+
+		if (!sender.hasPermission("chadchat.admin")) {
+			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+			return true;
+		}
+
 		if (args[0].equalsIgnoreCase("reload")) {
 			plugin.reloadConfig();
 			plugin.getLanguageManager().loadLanguage();
@@ -41,6 +54,7 @@ public class ChadchatCommand implements CommandExecutor {
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));
 			return true;
 		}
+
 		if (args[0].equalsIgnoreCase("mute")) {
 			if (args.length < 3) {
 				sender.sendMessage(Component.text(lang.getMessage("command.mute-usage")));
@@ -115,6 +129,7 @@ public class ChadchatCommand implements CommandExecutor {
 			));
 			return true;
 		}
+
 		if (args[0].equalsIgnoreCase("unmute")) {
 			if (args.length < 2) {
 				sender.sendMessage(Component.text(lang.getMessage("command.unmute-usage")));
@@ -150,6 +165,7 @@ public class ChadchatCommand implements CommandExecutor {
 			));
 			return true;
 		}
+
 		if (args[0].equalsIgnoreCase("status")) {
 			if (args.length < 2) {
 				sender.sendMessage(Component.text(lang.getMessage("command.status-usage")));
@@ -211,6 +227,7 @@ public class ChadchatCommand implements CommandExecutor {
 			));
 			return true;
 		}
+
 		if (args[0].equalsIgnoreCase("history")) {
 			if (args.length < 2) {
 				sender.sendMessage(Component.text(lang.getMessage("command.history-usage")));
@@ -259,9 +276,89 @@ public class ChadchatCommand implements CommandExecutor {
 			}
 			return true;
 		}
+
 		sender.sendMessage(Component.text(lang.getMessage("command.unknown-subcommand")));
 		return true;
 	}
+
+	private boolean handleTranslateCommand(CommandSender sender, String[] args, LanguageManager lang) {
+		if (!sender.hasPermission("chadchat.translate")) {
+			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+			return true;
+		}
+
+		if (args.length >= 2 && args[1].equalsIgnoreCase("language")) {
+			return handleTranslateLanguageCommand(sender, args, lang);
+		}
+
+		if (args.length >= 2 && args[1].equalsIgnoreCase("view")) {
+			return handleTranslateViewCommand(sender, args, lang);
+		}
+
+		sender.sendMessage(Component.text(lang.getMessage("translation.language-usage")));
+		return true;
+	}
+
+	private boolean handleTranslateLanguageCommand(CommandSender sender, String[] args, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage(Component.text(lang.getMessage("translation.player-only")));
+			return true;
+		}
+
+		if (args.length < 3) {
+			player.sendMessage(Component.text(lang.getMessage("translation.language-usage")));
+			return true;
+		}
+
+		String inputLanguageCode = args[2];
+		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+		String resolvedLanguageCode = profileManager.findSupportedLanguageCode(inputLanguageCode);
+
+		if (resolvedLanguageCode == null) {
+			player.sendMessage(Component.text(lang.getMessage("translation.unsupported-language")));
+			return true;
+		}
+
+		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
+		profile.setTargetLanguage(resolvedLanguageCode);
+		profileManager.saveProfile(profile);
+
+		player.sendMessage(Component.text(
+				lang.getMessage("translation.language-set", Map.of(
+						"{language}", resolvedLanguageCode
+				))
+		));
+		return true;
+	}
+
+	private boolean handleTranslateViewCommand(CommandSender sender, String[] args, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage(Component.text(lang.getMessage("translation.player-only")));
+			return true;
+		}
+
+		if (args.length < 3) {
+			player.sendMessage(Component.text(lang.getMessage("translation.view-usage")));
+			return true;
+		}
+
+		String messageId = args[2];
+		TranslatableMessage message = plugin.getTranslationMessageRegistry().getMessage(messageId);
+
+		if (message == null) {
+			player.sendMessage(Component.text(lang.getMessage("translation.not-found")));
+			return true;
+		}
+
+		player.sendMessage(Component.text(
+				"[Debug] Found message: id=" + message.getMessageId()
+						+ ", sender=" + message.getSenderName()
+						+ ", text=\"" + message.getOriginalMessage() + "\""
+		));
+
+		return true;
+	}
+
 	private String formatHistoryAction(String action, LanguageManager lang) {
 		if (action == null || action.isEmpty()) {
 			return lang.getMessage("placeholder.history-no-record");

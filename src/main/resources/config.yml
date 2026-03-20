@@ -10,6 +10,9 @@ debug:
   command-whitelist: false
   command-content: false
 
+chat:
+  format: "{translate_button} %player_name%: {message}"
+
 chat-limits:
   messages:
     enabled: true
@@ -38,6 +41,8 @@ tracked-commands:
 translation:
   enabled: true
   default-language: en
+  message-registry:
+    expire-minutes: 30
   supported-languages:
     - en
     - fr

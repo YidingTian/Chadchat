@@ -1,7 +1,11 @@
 package basementhost.randomchad;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
+import me.clip.placeholderapi.PlaceholderAPI;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -30,6 +34,8 @@ public class ChatListener implements Listener {
 		}
 
 		if (plugin.getWhitelistManager().isWhitelisted(player, plainMessage)) {
+			event.setCancelled(true);
+			broadcastPlayerMessage(player, plainMessage);
 			return;
 		}
 
@@ -131,13 +137,18 @@ public class ChatListener implements Listener {
 
 		if (moderationResult.isFlagged()) {
 			plugin.getModerationActionHandler().applyFlaggedResult(player, plainMessage, moderationResult);
+
 			if (moderationResult.shouldReplace()) {
-				event.message(Component.text(moderationResult.getFinalMessage()));
+				event.setCancelled(true);
+				broadcastPlayerMessage(player, moderationResult.getFinalMessage());
+			} else {
+				event.setCancelled(true);
 			}
 			return;
 		}
 
-		event.message(Component.text(plainMessage));
+		event.setCancelled(true);
+		broadcastPlayerMessage(player, plainMessage);
 	}
 
 	private void handleModerationResultAsync(Player player, String plainMessage, ModerationResult moderationResult) {
@@ -145,6 +156,10 @@ public class ChatListener implements Listener {
 
 		if (moderationResult.isFlagged()) {
 			plugin.getModerationActionHandler().applyFlaggedResult(player, plainMessage, moderationResult);
+
+			if (!moderationResult.shouldReplace()) {
+				return;
+			}
 		}
 
 		String finalMessage = moderationResult.shouldReplace()
@@ -168,8 +183,67 @@ public class ChatListener implements Listener {
 		);
 	}
 
+	private Component buildChatLine(Player player, String message, Component translateButton) {
+		String format = applyPlaceholders(player, plugin.getChatFormat());
+		Component result = Component.empty();
+		int index = 0;
+		while (index < format.length()) {
+			int nextTranslateButton = format.indexOf("{translate_button}", index);
+			int nextPlayerName = format.indexOf("{player_name}", index);
+			int nextMessage = format.indexOf("{message}", index);
+			int nextPlaceholder = -1;
+			String matchedPlaceholder = null;
+			if (nextTranslateButton != -1 && (nextPlaceholder == -1 || nextTranslateButton < nextPlaceholder)) {
+				nextPlaceholder = nextTranslateButton;
+				matchedPlaceholder = "{translate_button}";
+			}
+			if (nextPlayerName != -1 && (nextPlaceholder == -1 || nextPlayerName < nextPlaceholder)) {
+				nextPlaceholder = nextPlayerName;
+				matchedPlaceholder = "{player_name}";
+			}
+			if (nextMessage != -1 && (nextPlaceholder == -1 || nextMessage < nextPlaceholder)) {
+				nextPlaceholder = nextMessage;
+				matchedPlaceholder = "{message}";
+			}
+			if (nextPlaceholder == -1) {
+				result = result.append(Component.text(format.substring(index)));
+				break;
+			}
+			if (nextPlaceholder > index) {
+				result = result.append(Component.text(format.substring(index, nextPlaceholder)));
+			}
+			if ("{translate_button}".equals(matchedPlaceholder)) {
+				result = result.append(translateButton);
+			} else if ("{player_name}".equals(matchedPlaceholder)) {
+				result = result.append(Component.text(player.getName(), NamedTextColor.YELLOW));
+			} else if ("{message}".equals(matchedPlaceholder)) {
+				result = result.append(Component.text(message, NamedTextColor.WHITE));
+			}
+			index = nextPlaceholder + matchedPlaceholder.length();
+		}
+		return result;
+	}
+
 	private void broadcastPlayerMessage(Player player, String message) {
-		Component chatLine = Component.text("<" + player.getName() + "> " + message);
+		String messageId = plugin.getTranslationMessageRegistry()
+				.registerMessage(player.getUniqueId(), player.getName(), message);
+
+		Component translateButton = Component.text("[🌐]", NamedTextColor.AQUA)
+				.clickEvent(ClickEvent.runCommand("/chadchat translate view " + messageId))
+				.hoverEvent(HoverEvent.showText(Component.text("Press to get translation")));
+
+		Component chatLine = buildChatLine(player, message, translateButton);
+
 		Bukkit.broadcast(chatLine);
+	}
+
+	private String applyPlaceholders(Player player, String text) {
+		if (text == null) {
+			return "";
+		}
+		if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) {
+			return text;
+		}
+		return PlaceholderAPI.setPlaceholders(player, text);
 	}
 }

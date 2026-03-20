@@ -1,28 +1,37 @@
 name: Chadchat
-version: 0.1.0
+version: 0.2.0
 main: basementhost.randomchad.ChadchatPlugin
 api-version: '1.21'
 description: Chat moderation plugin with cooldown, mute, and LLM filtering
 author: Random_Chad
 softdepend: [PlaceholderAPI]
+
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload|mute|unmute|status|history>
-    permission: chadchat.admin
+    usage: /chadchat <reload|mute|unmute|status|history|translate>
+
 permissions:
   chadchat.admin:
     description: Allows use of Chadchat admin commands
     default: op
+
+  chadchat.translate:
+    description: Allows players to use translation commands
+    default: true
+
   chadchat.bypass.mute:
     description: Allows player to bypass mute restrictions
     default: op
+
   chadchat.bypass.rate-limit:
     description: Allows player to bypass chat rate limits
     default: op
+
   chadchat.notify.review:
     description: Receive staff chat moderation review notifications
     default: op
+
   chadchat.whitelist.bypass:
     description: Bypass whitelist-based moderation checks
     default: op
