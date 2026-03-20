@@ -23,3 +23,6 @@ permissions:
   chadchat.notify.review:
     description: Receive staff chat moderation review notifications
     default: op
+  chadchat.whitelist.bypass:
+    description: Bypass whitelist-based moderation checks
+    default: op

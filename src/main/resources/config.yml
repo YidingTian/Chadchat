@@ -6,6 +6,8 @@ debug:
   ai-raw-response: false
   moderation-result: true
   strike-decay: false
+  whitelist: false
+  command-whitelist: false
 
 chat-limits:
   messages:

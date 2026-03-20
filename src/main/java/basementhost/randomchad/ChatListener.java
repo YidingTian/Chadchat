@@ -8,8 +8,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
-import java.util.Map;
-
 public class ChatListener implements Listener {
 
 	private final ChadchatPlugin plugin;
@@ -28,6 +26,10 @@ public class ChatListener implements Listener {
 		}
 
 		if (!checkRateLimit(player, plainMessage, event)) {
+			return;
+		}
+
+		if (plugin.getWhitelistManager().isWhitelisted(player, plainMessage)) {
 			return;
 		}
 
@@ -68,9 +70,10 @@ public class ChatListener implements Listener {
 		if (plugin.getMuteManager().isPermanentlyMuted(player.getUniqueId())) {
 			if (reason != null && !reason.isEmpty()) {
 				player.sendMessage(Component.text(
-						plugin.getLanguageManager().getMessage("messages.muted-permanent-with-reason", Map.of(
-								"{reason}", reason
-						))
+						plugin.getLanguageManager().getMessage(
+								"messages.muted-permanent-with-reason",
+								java.util.Map.of("{reason}", reason)
+						)
 				));
 			} else {
 				player.sendMessage(Component.text(
@@ -84,10 +87,13 @@ public class ChatListener implements Listener {
 
 			if (reason != null && !reason.isEmpty()) {
 				player.sendMessage(Component.text(
-						plugin.getLanguageManager().getMessage("messages.muted-temporary-with-reason", Map.of(
-								"{time}", remainingTime,
-								"{reason}", reason
-						))
+						plugin.getLanguageManager().getMessage(
+								"messages.muted-temporary-with-reason",
+								java.util.Map.of(
+										"{time}", remainingTime,
+										"{reason}", reason
+								)
+						)
 				));
 			} else {
 				player.sendMessage(Component.text(
@@ -124,7 +130,7 @@ public class ChatListener implements Listener {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
-			applyFlaggedResult(player, plainMessage, moderationResult);
+			plugin.getModerationActionHandler().applyFlaggedResult(player, plainMessage, moderationResult);
 			if (moderationResult.shouldReplace()) {
 				event.message(Component.text(moderationResult.getFinalMessage()));
 			}
@@ -138,7 +144,7 @@ public class ChatListener implements Listener {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
-			applyFlaggedResult(player, plainMessage, moderationResult);
+			plugin.getModerationActionHandler().applyFlaggedResult(player, plainMessage, moderationResult);
 		}
 
 		String finalMessage = moderationResult.shouldReplace()
@@ -160,106 +166,6 @@ public class ChatListener implements Listener {
 						+ ", original=\"" + moderationResult.getOriginalMessage() + "\""
 						+ ", normalized=\"" + moderationResult.getNormalizedMessage() + "\""
 		);
-	}
-
-	private void applyFlaggedResult(Player player, String originalMessage, ModerationResult moderationResult) {
-		plugin.getModerationLogManager().log(player, moderationResult);
-
-		sendGenericModerationWarning(player);
-		notifyStaffReview(player, originalMessage, moderationResult);
-
-		int strikeCount = plugin.getModerationStrikeManager().addStrike(player.getUniqueId());
-		plugin.getLogger().info("Moderation strike count for " + player.getName() + ": " + strikeCount);
-
-		if (plugin.getConfig().getBoolean("moderation.auto-mute.enabled", false)) {
-			AutoMuteStage stage = plugin.findMatchingAutoMuteStage(strikeCount);
-			if (stage != null && !plugin.getMuteManager().isMuted(player.getUniqueId())) {
-				long mutedUntil = System.currentTimeMillis() + (stage.getDurationSeconds() * 1000L);
-				String operatorName = plugin.getConfig().getString("moderation.auto-mute.operator-name", "AutoModeration");
-
-				plugin.getMuteManager().mutePlayer(
-						player.getUniqueId(),
-						player.getName(),
-						mutedUntil,
-						stage.getReason(),
-						operatorName
-				);
-
-				player.sendMessage(Component.text(
-						plugin.getLanguageManager().getMessage(
-								"messages.auto-muted",
-								Map.of("{strikes}", String.valueOf(strikeCount))
-						)
-				));
-
-				plugin.getLogger().info(
-						"Auto-muted player " + player.getName()
-								+ " at strike count " + strikeCount
-								+ " for " + stage.getDurationSeconds() + " seconds."
-				);
-
-				String strikeAfterMuteMode = plugin.getConfig().getString(
-						"moderation.auto-mute.strike-after-mute.mode",
-						"reset"
-				);
-
-				if ("reset".equalsIgnoreCase(strikeAfterMuteMode)) {
-					plugin.getModerationStrikeManager().resetStrikes(player.getUniqueId());
-				} else if ("set".equalsIgnoreCase(strikeAfterMuteMode)) {
-					int strikeAfterMuteValue = plugin.getConfig().getInt(
-							"moderation.auto-mute.strike-after-mute.value",
-							0
-					);
-					plugin.getModerationStrikeManager().setStrikes(player.getUniqueId(), strikeAfterMuteValue);
-				}
-			}
-		}
-	}
-
-	private void sendGenericModerationWarning(Player player) {
-		player.sendMessage(Component.text(
-				plugin.getLanguageManager().getMessage("messages.chat-review-warning")
-		));
-	}
-
-	private void notifyStaffReview(Player player, String originalMessage, ModerationResult moderationResult) {
-		if (!plugin.getConfig().getBoolean("staff-review.enabled", true)) {
-			return;
-		}
-
-		String permission = plugin.getConfig().getString(
-				"staff-review.permission",
-				"chadchat.notify.review"
-		);
-
-		boolean notifySelf = plugin.getConfig().getBoolean("staff-review.notify-self", false);
-
-		for (Player online : Bukkit.getOnlinePlayers()) {
-			if (!online.hasPermission(permission)) {
-				continue;
-			}
-
-			if (!notifySelf && online.getUniqueId().equals(player.getUniqueId())) {
-				continue;
-			}
-
-			String message = plugin.getLanguageManager().getMessage(
-					"messages.staff-review-notification",
-					Map.of(
-							"{player}", player.getName(),
-							"{category}", String.valueOf(moderationResult.getCategory()),
-							"{score}", String.valueOf(moderationResult.getScore()),
-							"{reason}", safe(moderationResult.getReason()),
-							"{message}", originalMessage == null ? "" : originalMessage
-					)
-			);
-
-			online.sendMessage(Component.text(message));
-		}
-	}
-
-	private String safe(String text) {
-		return text == null ? "" : text;
 	}
 
 	private void broadcastPlayerMessage(Player player, String message) {

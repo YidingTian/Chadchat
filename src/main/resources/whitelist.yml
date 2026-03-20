@@ -1,0 +1,20 @@
+enabled: true
+
+player-names: []
+
+permissions:
+  - "chadchat.whitelist.bypass"
+
+exact-phrases:
+  - "nazi zombies"
+  - "call of duty nazi zombies"
+
+exact-links:
+  - "discord.gg/official"
+  - "discord.com/invite/official"
+  - "youtube.com/@official"
+  - "t.me/official"
+
+commands:
+  enabled: false
+  list: []

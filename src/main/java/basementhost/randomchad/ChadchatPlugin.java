@@ -22,6 +22,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private java.util.List<AutoMuteStage> autoMuteStages;
 	private WordListManager wordListManager;
 	private BukkitTask strikeDecayTask;
+	private ModerationActionHandler moderationActionHandler;
+	private WhitelistManager whitelistManager;
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
@@ -36,9 +38,12 @@ public final class ChadchatPlugin extends JavaPlugin {
 		this.muteManager = new MuteManager(this);
 		this.muteDisplayManager = new MuteDisplayManager(this);
 		this.historyManager = new HistoryManager(this);
+		moderationActionHandler = new ModerationActionHandler(this);
 		moderationLogManager = new ModerationLogManager(this);
 		wordListManager = new WordListManager(this);
 		wordListManager.load();
+		whitelistManager = new WhitelistManager(this);
+		whitelistManager.load();
 		LocalModerationService localModerationService = new LocalModerationService(this);
 		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
 		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
@@ -64,6 +69,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public void onDisable() {
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
+		}
+		if (strikeDecayTask != null) {
+			strikeDecayTask.cancel();
 		}
 		getLogger().info("[Chadchat] Plugin Disabled！");
 	}
@@ -100,6 +108,12 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public void reloadModerationSettings() {
 		autoMuteStages = loadAutoMuteStages();
 		restartStrikeDecayTask();
+	}
+	public ModerationActionHandler getModerationActionHandler() {
+		return moderationActionHandler;
+	}
+	public WhitelistManager getWhitelistManager() {
+		return whitelistManager;
 	}
 	public boolean isDebugEnabled() {
 		return getConfig().getBoolean("debug.enabled", false);
