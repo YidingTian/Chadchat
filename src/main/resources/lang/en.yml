@@ -49,3 +49,15 @@ placeholder:
   history-no-record: "no_history"
   history-action-mute: "Muted"
   history-action-unmute: "Unmuted"
+
+translation:
+  button: "[🌐]"
+  language-set: "Your translation language has been set to {language}."
+  unsupported-language: "Unsupported language."
+  no-quota: "You have no translation credits left today. Next reset: {reset_time}"
+  processing: "Translating..."
+  failed: "Translation failed. Please try again later."
+  result-format: "&7[Translation -> {language}] &f{text}"
+  not-found: "This message is no longer available for translation."
+  too-long: "This message is too long to translate."
+  disabled: "Translation is currently disabled."

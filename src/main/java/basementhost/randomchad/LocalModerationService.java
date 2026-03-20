@@ -36,11 +36,11 @@ public class LocalModerationService implements ModerationService {
 		String normalized = textNormalizer.normalize(message);
 		String normalizedWithSpaces = textNormalizer.normalizeKeepingSpaces(message);
 
-		Set<String> profanityWords = plugin.getWordListManager().getWords(ModerationCategory.PROFANITY);
-		Set<String> advertisementWords = plugin.getWordListManager().getWords(ModerationCategory.ADVERTISEMENT);
-		Set<String> politicsWords = plugin.getWordListManager().getWords(ModerationCategory.POLITICS);
+		Set<WordEntry> profanityEntries = plugin.getWordListManager().getEntries(ModerationCategory.PROFANITY);
+		Set<WordEntry> advertisementEntries = plugin.getWordListManager().getEntries(ModerationCategory.ADVERTISEMENT);
+		Set<WordEntry> politicsEntries = plugin.getWordListManager().getEntries(ModerationCategory.POLITICS);
 
-		if (containsWord(normalizedWithSpaces, normalized, profanityWords, logMatches)) {
+		if (containsWord(normalizedWithSpaces, normalized, profanityEntries, logMatches)) {
 			return new ModerationResult(
 					true,
 					true,
@@ -53,7 +53,7 @@ public class LocalModerationService implements ModerationService {
 			);
 		}
 
-		if (containsWord(normalizedWithSpaces, normalized, advertisementWords, logMatches) || containsUrl(message) || containsIp(message)) {
+		if (containsWord(normalizedWithSpaces, normalized, advertisementEntries, logMatches) || containsUrl(message) || containsIp(message)) {
 			return new ModerationResult(
 					true,
 					true,
@@ -66,7 +66,7 @@ public class LocalModerationService implements ModerationService {
 			);
 		}
 
-		if (containsWord(normalizedWithSpaces, normalized, politicsWords, logMatches)) {
+		if (containsWord(normalizedWithSpaces, normalized, politicsEntries, logMatches)) {
 			return new ModerationResult(
 					true,
 					true,
@@ -91,12 +91,12 @@ public class LocalModerationService implements ModerationService {
 		);
 	}
 
-	private boolean containsWord(String spacedText, String compactText, Set<String> words, boolean logMatches) {
+	private boolean containsWord(String spacedText, String compactText, Set<WordEntry> entries, boolean logMatches) {
 		if ((spacedText == null || spacedText.isEmpty()) && (compactText == null || compactText.isEmpty())) {
 			return false;
 		}
 
-		if (words == null || words.isEmpty()) {
+		if (entries == null || entries.isEmpty()) {
 			return false;
 		}
 
@@ -104,48 +104,65 @@ public class LocalModerationService implements ModerationService {
 				? new String[0]
 				: spacedText.split("\\s+");
 
-		for (String word : words) {
-			if (word == null || word.isBlank()) {
+		for (WordEntry entry : entries) {
+			if (entry == null) {
 				continue;
 			}
 
-			String normalizedWord = textNormalizer.normalizeKeepingSpaces(word);
-			String compactWord = textNormalizer.normalize(word);
+			String originalWord = entry.getWord();
+			String normalizedWord = entry.getNormalizedWithSpaces();
+			String compactWord = entry.getNormalizedCompact();
 
 			if (!normalizedWord.isEmpty()) {
 				for (String token : tokens) {
 					if (normalizedWord.equals(token)) {
-						if (logMatches && plugin.isDebugSectionEnabled("local-match")) {
-							plugin.getLogger().info("Local moderation exact token match=\"" + normalizedWord + "\"");
-						}
+						logLocalMatch("exact-token", token, entry, logMatches);
 						return true;
 					}
 
 					if (normalizedWord.length() >= 4 && isFuzzyMatch(token, normalizedWord)) {
-						if (logMatches && plugin.isDebugSectionEnabled("local-match")) {
-							plugin.getLogger().info("Local moderation fuzzy token match: token=\"" + token + "\", word=\"" + normalizedWord + "\"");
-						}
+						logLocalMatch("fuzzy-token", token, entry, logMatches);
 						return true;
 					}
 
 					if (isSuspiciousAffixMatch(token, normalizedWord)) {
-						if (logMatches && plugin.isDebugSectionEnabled("local-match")) {
-							plugin.getLogger().info("Local moderation affix match: token=\"" + token + "\", word=\"" + normalizedWord + "\"");
-						}
+						logLocalMatch("affix", token, entry, logMatches);
 						return true;
 					}
 				}
 			}
 
 			if (!compactWord.isEmpty() && compactWord.length() >= 5 && compactText != null && compactText.contains(compactWord)) {
-				if (logMatches && plugin.isDebugSectionEnabled("local-match")) {
-					plugin.getLogger().info("Local moderation compact contains match=\"" + compactWord + "\"");
-				}
+				logLocalMatch("compact-contains", compactWord, entry, logMatches);
 				return true;
+			}
+
+			if (plugin.isDebugSectionEnabled("local-match") && logMatches && originalWord != null && originalWord.isBlank()) {
+				plugin.getLogger().info("Skipped blank word entry from source=" + entry.getSourceFile());
 			}
 		}
 
 		return false;
+	}
+
+	private void logLocalMatch(String matchType, String tokenOrMatch, WordEntry entry, boolean logMatches) {
+		if (!logMatches || !plugin.isDebugSectionEnabled("local-match")) {
+			return;
+		}
+
+		String safeType = matchType == null ? "" : matchType;
+		String safeToken = tokenOrMatch == null ? "" : tokenOrMatch;
+		String safeWord = entry.getWord() == null ? "" : entry.getWord();
+		String safeLanguage = entry.getLanguage() == null ? "generic" : entry.getLanguage();
+		String safeSource = entry.getSourceFile() == null ? "unknown" : entry.getSourceFile();
+
+		plugin.getLogger().info(
+				"Local moderation match: type=" + safeType
+						+ ", token=\"" + safeToken + "\""
+						+ ", word=\"" + safeWord + "\""
+						+ ", language=\"" + safeLanguage + "\""
+						+ ", source=\"" + safeSource + "\""
+		);
 	}
 
 	private String squashRepeatedLetters(String input) {
@@ -189,18 +206,38 @@ public class LocalModerationService implements ModerationService {
 		if (token == null || token.isEmpty() || normalizedWord == null || normalizedWord.isEmpty()) {
 			return false;
 		}
+
 		if (token.equals(normalizedWord)) {
 			return true;
 		}
+
 		String squashedToken = squashRepeatedLetters(token);
 		String squashedWord = squashRepeatedLetters(normalizedWord);
+
 		if (squashedToken.equals(squashedWord)) {
 			return true;
 		}
+
+		int tokenLength = squashedToken.length();
+		int wordLength = squashedWord.length();
+		int lengthDifference = Math.abs(tokenLength - wordLength);
+
+		if (lengthDifference > 1) {
+			return false;
+		}
+
+		int minLength = Math.min(tokenLength, wordLength);
+
+		if (minLength < 5) {
+			return false;
+		}
+
 		int distance = levenshteinDistance(squashedToken, squashedWord);
-		if (normalizedWord.length() <= 4) {
+
+		if (minLength <= 7) {
 			return distance <= 1;
 		}
+
 		return distance <= 2;
 	}
 

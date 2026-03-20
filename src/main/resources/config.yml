@@ -35,6 +35,31 @@ tracked-commands:
     me: 1     #/me *
     say: 1    #/say *
 
+translation:
+  enabled: true
+  default-language: en
+  supported-languages:
+    - en
+    - fr
+    - de
+    - es
+    - ru
+    - zh-CN
+
+  max-length: 200
+  daily-quota:
+    enabled: true
+    amount: 200
+    reset-time: "00:00"
+    timezone: "UTC"
+
+  cache:
+    enabled: true
+    expire-minutes: 60
+    max-size: 1000
+
+  button:
+    text: "[🌐]"
 
 mute:
   name-prefix:

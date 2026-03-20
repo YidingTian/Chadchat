@@ -15,8 +15,9 @@ public class WordListManager {
 
 	private final ChadchatPlugin plugin;
 	private final File wordListsFolder;
+	private final TextNormalizer textNormalizer = new TextNormalizer();
 
-	private final Map<ModerationCategory, Set<String>> wordsByCategory = new EnumMap<>(ModerationCategory.class);
+	private final Map<ModerationCategory, Set<WordEntry>> entriesByCategory = new EnumMap<>(ModerationCategory.class);
 
 	public WordListManager(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -29,9 +30,9 @@ public class WordListManager {
 		createDefaultFile("wordlists/advertisement.yml");
 		createDefaultFile("wordlists/politics.yml");
 
-		wordsByCategory.clear();
+		entriesByCategory.clear();
 		for (ModerationCategory category : ModerationCategory.values()) {
-			wordsByCategory.put(category, new HashSet<>());
+			entriesByCategory.put(category, new HashSet<>());
 		}
 
 		File[] files = wordListsFolder.listFiles((dir, name) -> name.toLowerCase().endsWith(".yml"));
@@ -48,12 +49,12 @@ public class WordListManager {
 			if (category == ModerationCategory.SAFE) {
 				continue;
 			}
-			plugin.getLogger().info("Loaded " + category + " words: " + wordsByCategory.get(category).size());
+			plugin.getLogger().info("Loaded " + category + " word entries: " + entriesByCategory.get(category).size());
 		}
 	}
 
-	public Set<String> getWords(ModerationCategory category) {
-		return Collections.unmodifiableSet(wordsByCategory.getOrDefault(category, Collections.emptySet()));
+	public Set<WordEntry> getEntries(ModerationCategory category) {
+		return Collections.unmodifiableSet(entriesByCategory.getOrDefault(category, Collections.emptySet()));
 	}
 
 	private void createWordListsFolder() {
@@ -91,18 +92,48 @@ public class WordListManager {
 			return;
 		}
 
+		String language = config.getString("language", "generic");
+		if (language == null || language.isBlank()) {
+			language = "generic";
+		}
+		language = language.trim().toLowerCase();
+
 		List<String> words = config.getStringList("words");
-		Set<String> targetSet = wordsByCategory.get(category);
+		Set<WordEntry> targetSet = entriesByCategory.get(category);
 
 		int loadedCount = 0;
 		for (String word : words) {
-			if (word != null && !word.trim().isEmpty()) {
-				if (targetSet.add(word.trim().toLowerCase())) {
-					loadedCount++;
-				}
+			if (word == null || word.trim().isEmpty()) {
+				continue;
+			}
+
+			String originalWord = word.trim();
+			String normalizedWithSpaces = textNormalizer.normalizeKeepingSpaces(originalWord);
+			String normalizedCompact = textNormalizer.normalize(originalWord);
+
+			if (normalizedWithSpaces.isEmpty() && normalizedCompact.isEmpty()) {
+				continue;
+			}
+
+			WordEntry entry = new WordEntry(
+					originalWord,
+					normalizedWithSpaces,
+					normalizedCompact,
+					category,
+					language,
+					file.getName()
+			);
+
+			if (targetSet.add(entry)) {
+				loadedCount++;
 			}
 		}
 
-		plugin.getLogger().info("Loaded " + loadedCount + " words from " + file.getName() + " into " + category);
+		plugin.getLogger().info(
+				"Loaded " + loadedCount
+						+ " word entries from " + file.getName()
+						+ " into " + category
+						+ " (language=" + language + ")"
+		);
 	}
 }

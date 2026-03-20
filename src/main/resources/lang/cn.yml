@@ -49,3 +49,15 @@ placeholder:
   history-no-record: "无历史"
   history-action-mute: "禁言"
   history-action-unmute: "解禁"
+
+translation:
+  button: "[🌐]"
+  language-set: "你的默认翻译语言已经被设置为 {language}."
+  unsupported-language: "不支持的语言."
+  no-quota: "你今天已经用完翻译额度了. 下次额度刷新: {reset_time}"
+  processing: "翻译中..."
+  failed: "翻译失败. 请稍后重试."
+  result-format: "&7[翻译 -> {language}] &f{text}"
+  not-found: "This message is no longer available for translation."
+  too-long: "This message is too long to translate."
+  disabled: "Translation is currently disabled."
