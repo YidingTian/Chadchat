@@ -52,10 +52,7 @@ public class CommandListener implements Listener {
 		String commandLabel = parts[0].toLowerCase();
 		List<String> trackedCommands = config.getStringList("tracked-commands.list");
 
-		String commandArguments = "";
-		if (commandWithoutSlash.length() > commandLabel.length()) {
-			commandArguments = commandWithoutSlash.substring(commandLabel.length()).trim();
-		}
+		String commandArguments = extractCommandContent(parts, commandLabel);
 
 		if (!isTrackedCommand(commandLabel, trackedCommands)) {
 			return;
@@ -203,6 +200,56 @@ public class CommandListener implements Listener {
 		String replayKey = player.getUniqueId() + ":" + fullCommand;
 		replayingCommands.add(replayKey);
 		Bukkit.dispatchCommand(player, fullCommand.substring(1));
+	}
+
+	private String extractCommandContent(String[] parts, String commandLabel) {
+		if (parts == null || parts.length <= 1) {
+			debugCommandContent(commandLabel, 1, "");
+			return "";
+		}
+
+		int configuredStartIndex = plugin.getConfig().getInt(
+				"tracked-commands.content-start-index." + commandLabel,
+				1
+		);
+
+		if (configuredStartIndex < 1) {
+			configuredStartIndex = 1;
+		}
+
+		int startArrayIndex = configuredStartIndex;
+
+		if (startArrayIndex >= parts.length) {
+			debugCommandContent(commandLabel, configuredStartIndex, "");
+			return "";
+		}
+
+		StringBuilder builder = new StringBuilder();
+		for (int i = startArrayIndex; i < parts.length; i++) {
+			builder.append(parts[i]);
+			if (i < parts.length - 1) {
+				builder.append(" ");
+			}
+		}
+
+		String extracted = builder.toString().trim();
+		debugCommandContent(commandLabel, configuredStartIndex, extracted);
+		return extracted;
+	}
+
+	private void debugCommandContent(String commandLabel, int startIndex, String extractedContent) {
+		if (!plugin.isDebugSectionEnabled("command-content")) {
+			return;
+		}
+
+		String safeCommand = commandLabel == null ? "" : commandLabel;
+		String safeContent = extractedContent == null ? "" : extractedContent;
+
+		plugin.getLogger().info(
+				"Command content extracted: command=\"" + safeCommand
+						+ "\", start-index=" + startIndex
+						+ ", extracted=\"" + safeContent + "\""
+		);
 	}
 
 	private void logModerationResult(Player player, ModerationResult moderationResult, String fullCommand) {

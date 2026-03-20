@@ -5,7 +5,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.List;
 
 public class WhitelistManager {
@@ -44,13 +43,29 @@ public class WhitelistManager {
 			return false;
 		}
 
-		if (isPlayerWhitelisted(player)) {
-			debugWhitelistMatch(player, "player-name", content);
+		String matchedPlayerName = findMatchedPlayerName(player);
+		if (matchedPlayerName != null) {
+			debugWhitelistMatch(
+					player,
+					"player-name",
+					content,
+					null,
+					null,
+					matchedPlayerName
+			);
 			return true;
 		}
 
-		if (isPermissionWhitelisted(player)) {
-			debugWhitelistMatch(player, "permission", content);
+		String matchedPermission = findMatchedPermission(player);
+		if (matchedPermission != null) {
+			debugWhitelistMatch(
+					player,
+					"permission",
+					content,
+					null,
+					null,
+					matchedPermission
+			);
 			return true;
 		}
 
@@ -60,13 +75,30 @@ public class WhitelistManager {
 
 		String normalizedContent = normalizeText(content);
 
-		if (matchesExactPhrase(normalizedContent)) {
-			debugWhitelistMatch(player, "exact-phrase", content);
+		String matchedExactPhrase = findMatchedExactPhrase(normalizedContent);
+		if (matchedExactPhrase != null) {
+			debugWhitelistMatch(
+					player,
+					"exact-phrase",
+					content,
+					normalizedContent,
+					null,
+					matchedExactPhrase
+			);
 			return true;
 		}
 
-		if (matchesExactLink(normalizedContent)) {
-			debugWhitelistMatch(player, "exact-link", content);
+		String normalizedLink = normalizeLink(normalizedContent);
+		String matchedExactLink = findMatchedExactLink(normalizedLink);
+		if (matchedExactLink != null) {
+			debugWhitelistMatch(
+					player,
+					"exact-link",
+					content,
+					normalizedContent,
+					normalizedLink,
+					matchedExactLink
+			);
 			return true;
 		}
 
@@ -86,8 +118,88 @@ public class WhitelistManager {
 			return false;
 		}
 
-		List<String> commandList = config.getStringList("commands.list");
 		String normalizedCommand = normalizeText(commandLabel);
+		String matchedCommand = findMatchedCommand(normalizedCommand);
+
+		if (matchedCommand != null) {
+			debugCommandWhitelistMatch(player, commandLabel, normalizedCommand, matchedCommand);
+			return true;
+		}
+
+		return false;
+	}
+
+	private String findMatchedPlayerName(Player player) {
+		List<String> playerNames = config.getStringList("player-names");
+		String playerName = player.getName();
+
+		for (String entry : playerNames) {
+			if (entry == null || entry.isBlank()) {
+				continue;
+			}
+
+			String trimmedEntry = entry.trim();
+			if (playerName.equalsIgnoreCase(trimmedEntry)) {
+				return trimmedEntry;
+			}
+		}
+
+		return null;
+	}
+
+	private String findMatchedPermission(Player player) {
+		List<String> permissions = config.getStringList("permissions");
+
+		for (String permission : permissions) {
+			if (permission == null || permission.isBlank()) {
+				continue;
+			}
+
+			String trimmedPermission = permission.trim();
+			if (player.hasPermission(trimmedPermission)) {
+				return trimmedPermission;
+			}
+		}
+
+		return null;
+	}
+
+	private String findMatchedExactPhrase(String normalizedContent) {
+		List<String> exactPhrases = config.getStringList("exact-phrases");
+
+		for (String phrase : exactPhrases) {
+			if (phrase == null || phrase.isBlank()) {
+				continue;
+			}
+
+			String normalizedPhrase = normalizeText(phrase);
+			if (normalizedContent.equals(normalizedPhrase)) {
+				return phrase.trim();
+			}
+		}
+
+		return null;
+	}
+
+	private String findMatchedExactLink(String normalizedMessageLink) {
+		List<String> exactLinks = config.getStringList("exact-links");
+
+		for (String entry : exactLinks) {
+			if (entry == null || entry.isBlank()) {
+				continue;
+			}
+
+			String normalizedEntryLink = normalizeLink(entry);
+			if (normalizedMessageLink.equals(normalizedEntryLink)) {
+				return entry.trim();
+			}
+		}
+
+		return null;
+	}
+
+	private String findMatchedCommand(String normalizedCommand) {
+		List<String> commandList = config.getStringList("commands.list");
 
 		for (String entry : commandList) {
 			if (entry == null || entry.isBlank()) {
@@ -100,85 +212,11 @@ public class WhitelistManager {
 			}
 
 			if (normalizedCommand.equals(normalizedEntry)) {
-				debugCommandWhitelistMatch(player, commandLabel);
-				return true;
+				return entry.trim();
 			}
 		}
 
-		return false;
-	}
-
-	private boolean isPlayerWhitelisted(Player player) {
-		List<String> playerNames = config.getStringList("player-names");
-		String playerName = player.getName();
-
-		for (String entry : playerNames) {
-			if (entry == null || entry.isBlank()) {
-				continue;
-			}
-
-			if (playerName.equalsIgnoreCase(entry.trim())) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private boolean isPermissionWhitelisted(Player player) {
-		List<String> permissions = config.getStringList("permissions");
-
-		for (String permission : permissions) {
-			if (permission == null || permission.isBlank()) {
-				continue;
-			}
-
-			if (player.hasPermission(permission.trim())) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private boolean matchesExactPhrase(String normalizedContent) {
-		List<String> exactPhrases = getNormalizedList(config.getStringList("exact-phrases"));
-
-		for (String phrase : exactPhrases) {
-			if (normalizedContent.equals(phrase)) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private boolean matchesExactLink(String normalizedContent) {
-		List<String> exactLinks = getNormalizedList(config.getStringList("exact-links"));
-		String normalizedMessageLink = normalizeLink(normalizedContent);
-
-		for (String entry : exactLinks) {
-			String normalizedEntryLink = normalizeLink(entry);
-			if (normalizedMessageLink.equals(normalizedEntryLink)) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	private List<String> getNormalizedList(List<String> source) {
-		List<String> result = new ArrayList<>();
-
-		for (String entry : source) {
-			if (entry == null || entry.isBlank()) {
-				continue;
-			}
-
-			result.add(normalizeText(entry));
-		}
-
-		return result;
+		return null;
 	}
 
 	private String normalizeText(String text) {
@@ -201,29 +239,62 @@ public class WhitelistManager {
 		return result;
 	}
 
-	private void debugWhitelistMatch(Player player, String type, String content) {
+	private void debugWhitelistMatch(
+			Player player,
+			String type,
+			String originalContent,
+			String normalizedContent,
+			String normalizedLink,
+			String matchedEntry
+	) {
 		if (!plugin.isDebugSectionEnabled("whitelist")) {
 			return;
 		}
 
-		String safeContent = content == null ? "" : content;
-		plugin.getLogger().info(
-				"[Chadchat] Whitelist matched: player=" + player.getName()
-						+ ", type=" + type
-						+ ", content=\"" + safeContent + "\""
-		);
+		String playerName = player == null ? "UNKNOWN" : player.getName();
+		String safeOriginal = originalContent == null ? "" : originalContent;
+		String safeNormalized = normalizedContent == null ? "" : normalizedContent;
+		String safeNormalizedLink = normalizedLink == null ? "" : normalizedLink;
+		String safeMatchedEntry = matchedEntry == null ? "" : matchedEntry;
+
+		StringBuilder builder = new StringBuilder();
+		builder.append("Whitelist matched: player=").append(playerName)
+				.append(", type=").append(type)
+				.append(", original=\"").append(safeOriginal).append("\"");
+
+		if (!safeNormalized.isEmpty()) {
+			builder.append(", normalized=\"").append(safeNormalized).append("\"");
+		}
+
+		if (!safeNormalizedLink.isEmpty()) {
+			builder.append(", normalized-link=\"").append(safeNormalizedLink).append("\"");
+		}
+
+		builder.append(", matched-entry=\"").append(safeMatchedEntry).append("\"");
+
+		plugin.getLogger().info(builder.toString());
 	}
 
-	private void debugCommandWhitelistMatch(Player player, String commandLabel) {
+	private void debugCommandWhitelistMatch(
+			Player player,
+			String originalCommand,
+			String normalizedCommand,
+			String matchedEntry
+	) {
 		if (!plugin.isDebugSectionEnabled("command-whitelist")) {
 			return;
 		}
 
 		String playerName = player == null ? "UNKNOWN" : player.getName();
-		String safeCommand = commandLabel == null ? "" : commandLabel;
+		String safeOriginalCommand = originalCommand == null ? "" : originalCommand;
+		String safeNormalizedCommand = normalizedCommand == null ? "" : normalizedCommand;
+		String safeMatchedEntry = matchedEntry == null ? "" : matchedEntry;
+
 		plugin.getLogger().info(
-				"[Chadchat] Command whitelist matched: player=" + playerName
-						+ ", command=" + safeCommand
+				"Command whitelist matched: player=" + playerName
+						+ ", command=\"" + safeOriginalCommand + "\""
+						+ ", normalized-command=\"" + safeNormalizedCommand + "\""
+						+ ", matched-entry=\"" + safeMatchedEntry + "\""
 		);
 	}
 }

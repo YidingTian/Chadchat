@@ -8,6 +8,7 @@ debug:
   strike-decay: false
   whitelist: false
   command-whitelist: false
+  command-content: false
 
 chat-limits:
   messages:
@@ -18,6 +19,7 @@ chat-limits:
     enabled: true
     max-count: 300
     per-seconds: 30
+
 tracked-commands:
   enabled: true
   list:
@@ -26,6 +28,14 @@ tracked-commands:
     - w
     - me
     - say
+  content-start-index:
+    msg: 2    #/msg %Player_Name% ^
+    tell: 2   #/tell %Player_Name% ^
+    w: 2      #/w %Player_Name% ^
+    me: 1     #/me *
+    say: 1    #/say *
+
+
 mute:
   name-prefix:
     enabled: true
