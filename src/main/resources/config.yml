@@ -11,7 +11,16 @@ debug:
   command-content: false
 
 chat:
-  format: "{translate_button} %player_name%: {message}"
+  format: "{translate_button} {player_name}: {message}"
+
+  group-formats:
+    enabled: true
+    formats:
+      - permission: "chadchat.format.admin"
+        format: "{translate_button} [Admin] %player_name%: {message}"
+
+      - permission: "chadchat.format.vip"
+        format: "{translate_button} [VIP] %player_name%: {message}"
 
 chat-limits:
   messages:

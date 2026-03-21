@@ -184,7 +184,7 @@ public class ChatListener implements Listener {
 	}
 
 	private Component buildChatLine(Player player, String message, Component translateButton) {
-		String format = applyPlaceholders(player, plugin.getChatFormat());
+		String format = applyPlaceholders(player, plugin.getChatFormatForPlayer(player));
 		Component result = Component.empty();
 		int index = 0;
 		while (index < format.length()) {
@@ -215,7 +215,7 @@ public class ChatListener implements Listener {
 			if ("{translate_button}".equals(matchedPlaceholder)) {
 				result = result.append(translateButton);
 			} else if ("{player_name}".equals(matchedPlaceholder)) {
-				result = result.append(Component.text(player.getName(), NamedTextColor.YELLOW));
+				result = result.append(plugin.getDisplayNameForChat(player));
 			} else if ("{message}".equals(matchedPlaceholder)) {
 				result = result.append(Component.text(message, NamedTextColor.WHITE));
 			}

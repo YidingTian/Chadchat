@@ -2,8 +2,12 @@ package basementhost.randomchad;
 
 import basementhost.randomchad.translation.TranslationMessageRegistry;
 import basementhost.randomchad.translation.TranslationProfileManager;
+import net.kyori.adventure.text.Component;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
+import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -212,6 +216,36 @@ public final class ChadchatPlugin extends JavaPlugin {
 		return matched;
 	}
 
+	public String getChatFormatForPlayer(Player player) {
+		if (!getConfig().getBoolean("chat.group-formats.enabled", false)) {
+			return getChatFormat();
+		}
+
+		List<?> formatList = getConfig().getList("chat.group-formats.formats");
+		if (formatList == null) {
+			return getChatFormat();
+		}
+
+		for (Object entry : formatList) {
+			if (!(entry instanceof java.util.Map<?, ?> map)) {
+				continue;
+			}
+
+			Object permissionObj = map.get("permission");
+			Object formatObj = map.get("format");
+
+			if (!(permissionObj instanceof String permission) || !(formatObj instanceof String format)) {
+				continue;
+			}
+
+			if (player.hasPermission(permission)) {
+				return format;
+			}
+		}
+
+		return getChatFormat();
+	}
+
 	private void startStrikeDecayTask() {
 		if (!getConfig().getBoolean("moderation.strike-decay.enabled", false)) {
 			getLogger().info("Strike decay is disabled.");
@@ -243,6 +277,14 @@ public final class ChadchatPlugin extends JavaPlugin {
 		}, intervalTicks, intervalTicks);
 
 		getLogger().info("Strike decay task started: every " + intervalSeconds + " seconds, reduce by " + amount + ".");
+	}
+
+	public Component getDisplayNameForChat(Player player) {
+		Component displayName = player.displayName();
+		if (displayName != null) {
+			return displayName;
+		}
+		return Component.text(player.getName(), NamedTextColor.YELLOW);
 	}
 
 	public void restartStrikeDecayTask() {
