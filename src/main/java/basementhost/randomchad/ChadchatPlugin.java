@@ -2,6 +2,9 @@ package basementhost.randomchad;
 
 import basementhost.randomchad.translation.TranslationMessageRegistry;
 import basementhost.randomchad.translation.TranslationProfileManager;
+import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
+import basementhost.randomchad.translation.TranslationService;
+import basementhost.randomchad.translation.TranslationCacheManager;
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -32,6 +35,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private WhitelistManager whitelistManager;
 	private TranslationProfileManager translationProfileManager;
 	private TranslationMessageRegistry translationMessageRegistry;
+	private TranslationService translationService;
+	private TranslationCacheManager translationCacheManager;
 
 	@Override
 	public void onEnable() {
@@ -58,6 +63,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		translationProfileManager = new TranslationProfileManager(this);
 		translationMessageRegistry = new TranslationMessageRegistry(this);
+		translationCacheManager = new TranslationCacheManager(this);
+		translationService = new OpenAiCompatibleTranslationService(this);
 
 		LocalModerationService localModerationService = new LocalModerationService(this);
 		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
@@ -156,6 +163,15 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public TranslationMessageRegistry getTranslationMessageRegistry() {
 		return translationMessageRegistry;
 	}
+
+	public TranslationService getTranslationService() {
+		return translationService;
+	}
+
+	public TranslationCacheManager getTranslationCacheManager() {
+		return translationCacheManager;
+	}
+
 
 	public String getChatPrefixPlaceholder() {
 		return getConfig().getString("chat.prefix-placeholder", "%vault_prefix%");

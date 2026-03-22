@@ -9,6 +9,8 @@ debug:
   whitelist: false
   command-whitelist: false
   command-content: false
+  translation-cache: false
+  translation-response: false
 
 chat:
   format: "{translate_button} {player_name}<white>: </white>{message}"
@@ -61,21 +63,27 @@ translation:
     - es
     - ru
     - zh-CN
-
   max-length: 200
   daily-quota:
     enabled: true
     amount: 200
     reset-time: "00:00"
     timezone: "UTC"
-
   cache:
     enabled: true
     expire-minutes: 60
     max-size: 1000
-
   button:
     text: "[🌐]"
+  provider:
+    name: "openai-compatible"
+    base-url: "https://api.openai.com"
+    api-key: "YOUR_TRANSLATION_API_KEY"
+    model: "gpt-5-nano"
+  request:
+    timeout-millis: 5000
+    include-temperature: false
+    temperature: 0.2
 
 mute:
   name-prefix:

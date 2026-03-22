@@ -3,6 +3,7 @@ package basementhost.randomchad;
 import basementhost.randomchad.translation.TranslatableMessage;
 import basementhost.randomchad.translation.TranslationProfile;
 import basementhost.randomchad.translation.TranslationProfileManager;
+import basementhost.randomchad.translation.TranslationResult;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -342,19 +343,98 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		if (!plugin.getConfig().getBoolean("translation.enabled", true)) {
+			player.sendMessage(Component.text(lang.getMessage("translation.disabled")));
+			return true;
+		}
+
 		String messageId = args[2];
-		TranslatableMessage message = plugin.getTranslationMessageRegistry().getMessage(messageId);
+		final TranslatableMessage message = plugin.getTranslationMessageRegistry().getMessage(messageId);
 
 		if (message == null) {
 			player.sendMessage(Component.text(lang.getMessage("translation.not-found")));
 			return true;
 		}
 
-		player.sendMessage(Component.text(
-				"[Debug] Found message: id=" + message.getMessageId()
-						+ ", sender=" + message.getSenderName()
-						+ ", text=\"" + message.getOriginalMessage() + "\""
-		));
+		final TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+		final TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
+
+		if (profileManager.resetQuotaIfNeeded(profile)) {
+			profileManager.saveProfile(profile);
+		}
+
+		String profileLanguage = profile.getTargetLanguage();
+		final String targetLanguage = (profileLanguage == null || profileLanguage.isBlank())
+				? profileManager.getDefaultLanguage()
+				: profileLanguage;
+
+		if (!profileManager.isSupportedLanguage(targetLanguage)) {
+			player.sendMessage(Component.text(lang.getMessage("translation.unsupported-language")));
+			return true;
+		}
+
+		final String originalText = message.getOriginalMessage();
+		int maxLength = plugin.getConfig().getInt("translation.max-length", 200);
+
+		if (originalText == null || originalText.isBlank()) {
+			player.sendMessage(Component.text(lang.getMessage("translation.empty-message")));
+			return true;
+		}
+
+		if (originalText.length() > maxLength) {
+			player.sendMessage(Component.text(lang.getMessage("translation.too-long")));
+			return true;
+		}
+
+		final boolean quotaEnabled = plugin.getConfig().getBoolean("translation.daily-quota.enabled", true);
+		if (quotaEnabled && profile.getRemainingQuota() <= 0) {
+			player.sendMessage(Component.text(lang.getMessage("translation.quota-exceeded")));
+			return true;
+		}
+
+		String cachedTranslation = plugin.getTranslationCacheManager().getCachedTranslation(messageId, targetLanguage);
+		if (cachedTranslation != null) {
+			player.sendMessage(Component.text(
+					lang.getMessage("translation.result", Map.of(
+							"{sender}", message.getSenderName(),
+							"{language}", targetLanguage,
+							"{text}", cachedTranslation
+					))
+			));
+			return true;
+		}
+
+		player.sendMessage(Component.text(lang.getMessage("translation.translating")));
+
+		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+			TranslationResult result = plugin.getTranslationService().translate(originalText, targetLanguage);
+
+			Bukkit.getScheduler().runTask(plugin, () -> {
+				Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId());
+				if (onlinePlayer == null || !onlinePlayer.isOnline()) {
+					return;
+				}
+
+				if (!result.isSuccess()) {
+					onlinePlayer.sendMessage(Component.text(
+							lang.getMessage("translation.failed", Map.of(
+									"{reason}", result.getErrorMessage()
+							))
+					));
+					return;
+				}
+				plugin.getTranslationCacheManager().cacheTranslation(messageId, targetLanguage, result.getTranslatedText());
+
+				if (quotaEnabled) {
+					profile.setRemainingQuota(Math.max(0, profile.getRemainingQuota() - 1));
+					profileManager.saveProfile(profile);
+				}
+
+				onlinePlayer.sendMessage(Component.text(
+						"[Translation] " + message.getSenderName() + " (" + targetLanguage + "): " + result.getTranslatedText()
+				));
+			});
+		});
 
 		return true;
 	}
