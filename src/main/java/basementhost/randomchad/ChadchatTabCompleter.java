@@ -42,7 +42,7 @@ public class ChadchatTabCompleter implements TabCompleter {
 				}
 			}
 
-			if (sender.hasPermission("chadchat.translate")) {
+			if (hasAnyTranslatePermission(sender)) {
 				if ("translate".startsWith(input)) {
 					completions.add("translate");
 				}
@@ -52,25 +52,49 @@ public class ChadchatTabCompleter implements TabCompleter {
 		}
 
 		if (args[0].equalsIgnoreCase("translate")) {
-			if (!sender.hasPermission("chadchat.translate")) {
+			if (!hasAnyTranslatePermission(sender)) {
 				return completions;
 			}
 
 			if (args.length == 2) {
 				String input = args[1].toLowerCase();
-				if ("language".startsWith(input)) {
+
+				if (canUseTranslateLanguage(sender) && "language".startsWith(input)) {
 					completions.add("language");
 				}
+				if (canUseTranslateView(sender) && "view".startsWith(input)) {
+					completions.add("view");
+				}
+				if (canUseTranslateQuota(sender) && "quota".startsWith(input)) {
+					completions.add("quota");
+				}
+				if (canUseTranslateInfo(sender) && "info".startsWith(input)) {
+					completions.add("info");
+				}
+
 				return completions;
 			}
 
 			if (args.length == 3 && args[1].equalsIgnoreCase("language")) {
+				if (!canUseTranslateLanguage(sender)) {
+					return completions;
+				}
+
 				String input = args[2].toLowerCase();
 				for (String languageCode : plugin.getConfig().getStringList("translation.supported-languages")) {
 					if (languageCode.toLowerCase().startsWith(input)) {
 						completions.add(languageCode);
 					}
 				}
+				return completions;
+			}
+
+			if (args.length == 3 && args[1].equalsIgnoreCase("view")) {
+				if (!canUseTranslateView(sender)) {
+					return completions;
+				}
+
+				// 暂时不自动补 message_id
 				return completions;
 			}
 		}
@@ -103,5 +127,33 @@ public class ChadchatTabCompleter implements TabCompleter {
 		}
 
 		return completions;
+	}
+
+	private boolean hasAnyTranslatePermission(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.language")
+				|| sender.hasPermission("chadchat.translate.view")
+				|| sender.hasPermission("chadchat.translate.quota")
+				|| sender.hasPermission("chadchat.translate.info");
+	}
+
+	private boolean canUseTranslateLanguage(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.language");
+	}
+
+	private boolean canUseTranslateView(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.view");
+	}
+
+	private boolean canUseTranslateQuota(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.quota");
+	}
+
+	private boolean canUseTranslateInfo(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.info");
 	}
 }

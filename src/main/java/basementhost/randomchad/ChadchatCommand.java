@@ -49,6 +49,7 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.getHistoryManager().reloadHistoryFile();
 			plugin.getWordListManager().load();
 			plugin.reloadModerationSettings();
+			plugin.reloadTranslationComponents();
 			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			plugin.restartMuteRefreshTask();
 			plugin.getWhitelistManager().reload();
@@ -283,20 +284,74 @@ public class ChadchatCommand implements CommandExecutor {
 	}
 
 	private boolean handleTranslateCommand(CommandSender sender, String[] args, LanguageManager lang) {
-		if (!sender.hasPermission("chadchat.translate")) {
+		if (!hasAnyTranslatePermission(sender)) {
 			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
 			return true;
 		}
 
 		if (args.length >= 2 && args[1].equalsIgnoreCase("language")) {
+			if (!canUseTranslateLanguage(sender)) {
+				sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+				return true;
+			}
 			return handleTranslateLanguageCommand(sender, args, lang);
 		}
 
 		if (args.length >= 2 && args[1].equalsIgnoreCase("view")) {
+			if (!canUseTranslateView(sender)) {
+				sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+				return true;
+			}
 			return handleTranslateViewCommand(sender, args, lang);
 		}
 
-		sender.sendMessage(Component.text(lang.getMessage("translation.language-usage")));
+		if (args.length >= 2 && args[1].equalsIgnoreCase("quota")) {
+			if (!canUseTranslateQuota(sender)) {
+				sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+				return true;
+			}
+			return handleTranslateQuotaCommand(sender, lang);
+		}
+
+		if (args.length >= 2 && args[1].equalsIgnoreCase("info")) {
+			if (!canUseTranslateInfo(sender)) {
+				sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+				return true;
+			}
+			return handleTranslateInfoCommand(sender, lang);
+		}
+
+		java.util.List<String> usages = new java.util.ArrayList<>();
+
+		if (canUseTranslateLanguage(sender)) {
+			usages.add(lang.getMessage("translation.language-usage"));
+		}
+		if (canUseTranslateView(sender)) {
+			usages.add(lang.getMessage("translation.view-usage"));
+		}
+		if (canUseTranslateQuota(sender)) {
+			usages.add(lang.getMessage("translation.quota-usage"));
+		}
+		if (canUseTranslateInfo(sender)) {
+			usages.add(lang.getMessage("translation.info-usage"));
+		}
+
+		if (usages.isEmpty()) {
+			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+			return true;
+		}
+
+		for (String usage : usages) {
+			sender.sendMessage(Component.text(usage));
+		}
+
+		if (canUseTranslateLanguage(sender)) {
+			sender.sendMessage(Component.text(lang.getMessage("translation.available-languages-header")));
+			for (String line : buildSupportedLanguageDisplayLines(lang)) {
+				sender.sendMessage(Component.text(line));
+			}
+		}
+
 		return true;
 	}
 
@@ -423,6 +478,7 @@ public class ChadchatCommand implements CommandExecutor {
 					));
 					return;
 				}
+
 				plugin.getTranslationCacheManager().cacheTranslation(messageId, targetLanguage, result.getTranslatedText());
 
 				if (quotaEnabled) {
@@ -431,12 +487,99 @@ public class ChadchatCommand implements CommandExecutor {
 				}
 
 				onlinePlayer.sendMessage(Component.text(
-						"[Translation] " + message.getSenderName() + " (" + targetLanguage + "): " + result.getTranslatedText()
+						lang.getMessage("translation.result", Map.of(
+								"{sender}", message.getSenderName(),
+								"{language}", targetLanguage,
+								"{text}", result.getTranslatedText()
+						))
 				));
 			});
 		});
 
 		return true;
+	}
+
+	private boolean handleTranslateQuotaCommand(CommandSender sender, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage(Component.text(lang.getMessage("translation.player-only")));
+			return true;
+		}
+
+		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
+
+		if (profileManager.resetQuotaIfNeeded(profile)) {
+			profileManager.saveProfile(profile);
+		}
+
+		String languageCode = profile.getTargetLanguage();
+		if (languageCode == null || languageCode.isBlank()) {
+			languageCode = profileManager.getDefaultLanguage();
+		}
+
+		player.sendMessage(Component.text(
+				lang.getMessage("translation.quota-language", Map.of(
+						"{language}", languageCode
+				))
+		));
+
+		player.sendMessage(Component.text(
+				lang.getMessage("translation.quota-remaining", Map.of(
+						"{amount}", String.valueOf(profile.getRemainingQuota())
+				))
+		));
+
+		return true;
+	}
+
+	private boolean hasAnyTranslatePermission(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.language")
+				|| sender.hasPermission("chadchat.translate.view")
+				|| sender.hasPermission("chadchat.translate.quota")
+				|| sender.hasPermission("chadchat.translate.info");
+	}
+
+	private boolean canUseTranslateInfo(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.info");
+	}
+
+	private boolean canUseTranslateLanguage(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.language");
+	}
+
+	private boolean canUseTranslateView(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.view");
+	}
+
+	private boolean canUseTranslateQuota(CommandSender sender) {
+		return sender.hasPermission("chadchat.translate")
+				|| sender.hasPermission("chadchat.translate.quota");
+	}
+
+	private String getLanguageDisplayName(LanguageManager lang, String languageCode) {
+		String key = "translation-language-names." + languageCode;
+		String value = lang.getMessage(key);
+
+		if (value == null || value.isBlank() || value.equals(key)) {
+			return languageCode;
+		}
+
+		return value;
+	}
+
+	private java.util.List<String> buildSupportedLanguageDisplayLines(LanguageManager lang) {
+		java.util.List<String> lines = new java.util.ArrayList<>();
+
+		for (String languageCode : plugin.getConfig().getStringList("translation.supported-languages")) {
+			String displayName = getLanguageDisplayName(lang, languageCode);
+			lines.add(languageCode + " - " + displayName);
+		}
+
+		return lines;
 	}
 
 	private String formatHistoryAction(String action, LanguageManager lang) {
@@ -450,5 +593,46 @@ public class ChadchatCommand implements CommandExecutor {
 			return lang.getMessage("placeholder.history-action-unmute");
 		}
 		return action;
+	}
+
+	private boolean handleTranslateInfoCommand(CommandSender sender, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage(Component.text(lang.getMessage("translation.player-only")));
+			return true;
+		}
+
+		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
+
+		if (profileManager.resetQuotaIfNeeded(profile)) {
+			profileManager.saveProfile(profile);
+		}
+
+		String languageCode = profile.getTargetLanguage();
+		if (languageCode == null || languageCode.isBlank()) {
+			languageCode = profileManager.getDefaultLanguage();
+		}
+
+		String currentLanguageDisplay = languageCode + " - " + getLanguageDisplayName(lang, languageCode);
+
+		player.sendMessage(Component.text(
+				lang.getMessage("translation.info-language", Map.of(
+						"{language}", currentLanguageDisplay
+				))
+		));
+
+		player.sendMessage(Component.text(
+				lang.getMessage("translation.info-quota", Map.of(
+						"{amount}", String.valueOf(profile.getRemainingQuota())
+				))
+		));
+
+		player.sendMessage(Component.text(lang.getMessage("translation.info-supported-languages-header")));
+
+		for (String line : buildSupportedLanguageDisplayLines(lang)) {
+			player.sendMessage(Component.text(line));
+		}
+
+		return true;
 	}
 }

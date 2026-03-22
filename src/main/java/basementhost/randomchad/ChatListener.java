@@ -225,16 +225,29 @@ public class ChatListener implements Listener {
 	}
 
 	private void broadcastPlayerMessage(Player player, String message) {
+		Component translateButton = buildTranslateButton(player, message);
+		Component chatLine = buildChatLine(player, message, translateButton);
+		Bukkit.broadcast(chatLine);
+	}
+
+	private Component buildTranslateButton(Player player, String message) {
+		if (!plugin.getConfig().getBoolean("translation.enabled", true)) {
+			return Component.empty();
+		}
+
+		String buttonText = plugin.getConfig().getString("translation.button.text", "[🌐]");
+		if (buttonText == null || buttonText.isBlank()) {
+			return Component.empty();
+		}
+
 		String messageId = plugin.getTranslationMessageRegistry()
 				.registerMessage(player.getUniqueId(), player.getName(), message);
 
-		Component translateButton = Component.text("[🌐]", NamedTextColor.AQUA)
+		String hoverText = plugin.getLanguageManager().getMessage("translation.button-hover");
+
+		return Component.text(buttonText, NamedTextColor.AQUA)
 				.clickEvent(ClickEvent.runCommand("/chadchat translate view " + messageId))
-				.hoverEvent(HoverEvent.showText(Component.text("Press to get translation")));
-
-		Component chatLine = buildChatLine(player, message, translateButton);
-
-		Bukkit.broadcast(chatLine);
+				.hoverEvent(HoverEvent.showText(Component.text(hoverText)));
 	}
 
 	private Component parseLegacyText(String text) {

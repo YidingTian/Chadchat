@@ -120,10 +120,15 @@ public class HybridModerationService implements ModerationService {
 	}
 
 	private boolean shouldSendToAi(ModerationResult localResult) {
+		if (localResult == null) {
+			return false;
+		}
+
 		boolean reviewSafeMessages = plugin.getConfig().getBoolean("ai-moderation.trigger.review-safe-messages", false);
+		int minLocalScore = plugin.getConfig().getInt("ai-moderation.trigger.min-local-score", 70);
 
 		if (localResult.isFlagged()) {
-			return true;
+			return localResult.getScore() >= minLocalScore;
 		}
 
 		return reviewSafeMessages;

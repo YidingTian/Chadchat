@@ -1,16 +1,15 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
+import basementhost.randomchad.translation.TranslationCacheManager;
 import basementhost.randomchad.translation.TranslationMessageRegistry;
 import basementhost.randomchad.translation.TranslationProfileManager;
-import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.translation.TranslationService;
-import basementhost.randomchad.translation.TranslationCacheManager;
 import net.kyori.adventure.text.Component;
-import org.bukkit.configuration.ConfigurationSection;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
-import net.kyori.adventure.text.format.NamedTextColor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -28,7 +27,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private ModerationService moderationService;
 	private ModerationLogManager moderationLogManager;
 	private ModerationStrikeManager moderationStrikeManager;
-	private java.util.List<AutoMuteStage> autoMuteStages;
+	private List<AutoMuteStage> autoMuteStages;
 	private WordListManager wordListManager;
 	private BukkitTask strikeDecayTask;
 	private ModerationActionHandler moderationActionHandler;
@@ -41,19 +40,17 @@ public final class ChadchatPlugin extends JavaPlugin {
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
-		// Default Config & lang files
 		saveDefaultConfig();
+
 		autoMuteStages = loadAutoMuteStages();
-		this.languageManager = new LanguageManager(this);
-		this.languageManager.loadLanguage();
+		languageManager = new LanguageManager(this);
+		languageManager.loadLanguage();
 
-		// ChatListener
-		this.chatRateLimiter = new ChatRateLimiter(this);
+		chatRateLimiter = new ChatRateLimiter(this);
 
-		// Mute Manager
-		this.muteManager = new MuteManager(this);
-		this.muteDisplayManager = new MuteDisplayManager(this);
-		this.historyManager = new HistoryManager(this);
+		muteManager = new MuteManager(this);
+		muteDisplayManager = new MuteDisplayManager(this);
+		historyManager = new HistoryManager(this);
 		moderationActionHandler = new ModerationActionHandler(this);
 		moderationLogManager = new ModerationLogManager(this);
 		wordListManager = new WordListManager(this);
@@ -61,10 +58,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		whitelistManager = new WhitelistManager(this);
 		whitelistManager.load();
 
-		translationProfileManager = new TranslationProfileManager(this);
-		translationMessageRegistry = new TranslationMessageRegistry(this);
-		translationCacheManager = new TranslationCacheManager(this);
-		translationService = new OpenAiCompatibleTranslationService(this);
+		initializeTranslationComponents();
 
 		LocalModerationService localModerationService = new LocalModerationService(this);
 		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
@@ -76,7 +70,6 @@ public final class ChadchatPlugin extends JavaPlugin {
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
 		startStrikeDecayTask();
 
-		// commands
 		if (getCommand("chadchat") != null) {
 			getCommand("chadchat").setExecutor(new ChadchatCommand(this));
 			getCommand("chadchat").setTabCompleter(new ChadchatTabCompleter(this));
@@ -87,7 +80,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 			getLogger().info("[Chadchat] PlaceholderAPI hooked successfully。");
 		}
 
-		this.muteDisplayManager.refreshAllOnlinePlayers();
+		muteDisplayManager.refreshAllOnlinePlayers();
 		restartMuteRefreshTask();
 		getLogger().info("[Chadchat] Plugin enabled！");
 	}
@@ -101,6 +94,17 @@ public final class ChadchatPlugin extends JavaPlugin {
 			strikeDecayTask.cancel();
 		}
 		getLogger().info("[Chadchat] Plugin Disabled！");
+	}
+
+	private void initializeTranslationComponents() {
+		translationProfileManager = new TranslationProfileManager(this);
+		translationMessageRegistry = new TranslationMessageRegistry(this);
+		translationCacheManager = new TranslationCacheManager(this);
+		translationService = new OpenAiCompatibleTranslationService(this);
+	}
+
+	public void reloadTranslationComponents() {
+		initializeTranslationComponents();
 	}
 
 	public ChatRateLimiter getChatRateLimiter() {
@@ -172,13 +176,14 @@ public final class ChadchatPlugin extends JavaPlugin {
 		return translationCacheManager;
 	}
 
-
 	public String getChatPrefixPlaceholder() {
 		return getConfig().getString("chat.prefix-placeholder", "%vault_prefix%");
 	}
+
 	public String getChatSuffixPlaceholder() {
 		return getConfig().getString("chat.suffix-placeholder", "%luckperms_suffix%");
 	}
+
 	public String getChatFormat() {
 		return getConfig().getString("chat.format", "{translate_button} {player_name}: {message}");
 	}
@@ -209,21 +214,27 @@ public final class ChadchatPlugin extends JavaPlugin {
 		if (rawList == null) {
 			return stages;
 		}
+
 		for (Object obj : rawList) {
 			if (!(obj instanceof java.util.Map<?, ?> map)) {
 				continue;
 			}
+
 			Object thresholdObj = map.get("threshold");
 			Object durationObj = map.get("duration-seconds");
 			Object reasonObj = map.get("reason");
+
 			if (!(thresholdObj instanceof Number) || !(durationObj instanceof Number)) {
 				continue;
 			}
+
 			int threshold = ((Number) thresholdObj).intValue();
 			long durationSeconds = ((Number) durationObj).longValue();
 			String reason = reasonObj == null ? "Triggered automatic moderation mute" : reasonObj.toString();
+
 			stages.add(new AutoMuteStage(threshold, durationSeconds, reason));
 		}
+
 		stages.sort(Comparator.comparingInt(AutoMuteStage::getThreshold));
 		return stages;
 	}
@@ -267,6 +278,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		return getChatFormat();
 	}
+
 	public String getPlayerSuffixForChat(Player player) {
 		String placeholder = getChatSuffixPlaceholder();
 
@@ -280,6 +292,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, placeholder);
 	}
+
 	private void startStrikeDecayTask() {
 		if (!getConfig().getBoolean("moderation.strike-decay.enabled", false)) {
 			getLogger().info("Strike decay is disabled.");
@@ -315,12 +328,15 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public String getPlayerPrefixForChat(Player player) {
 		String placeholder = getChatPrefixPlaceholder();
+
 		if (placeholder == null || placeholder.isEmpty()) {
 			return "";
 		}
+
 		if (getServer().getPluginManager().getPlugin("PlaceholderAPI") == null) {
 			return "";
 		}
+
 		return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, placeholder);
 	}
 

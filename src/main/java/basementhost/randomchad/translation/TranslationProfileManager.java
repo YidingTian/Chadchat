@@ -7,6 +7,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -37,7 +40,7 @@ public class TranslationProfileManager {
 		String uuidString = config.getString("uuid", uuid.toString());
 		String targetLanguage = config.getString("target-language", getDefaultLanguage());
 		int remainingQuota = config.getInt("remaining-quota", getDailyQuotaAmount());
-		String lastResetDate = config.getString("last-reset-date", getTodayDateString());
+		String lastResetDate = config.getString("last-reset-date", getCurrentQuotaDateString());
 
 		UUID profileUuid;
 		try {
@@ -102,12 +105,12 @@ public class TranslationProfileManager {
 			return false;
 		}
 
-		String today = getTodayDateString();
+		String currentQuotaDate = getCurrentQuotaDateString();
 		String lastResetDate = profile.getLastResetDate();
 
-		if (lastResetDate == null || !lastResetDate.equals(today)) {
+		if (lastResetDate == null || !lastResetDate.equals(currentQuotaDate)) {
 			profile.setRemainingQuota(getDailyQuotaAmount());
-			profile.setLastResetDate(today);
+			profile.setLastResetDate(currentQuotaDate);
 			return true;
 		}
 
@@ -131,7 +134,7 @@ public class TranslationProfileManager {
 				uuid,
 				getDefaultLanguage(),
 				getDailyQuotaAmount(),
-				getTodayDateString()
+				getCurrentQuotaDateString()
 		);
 	}
 
@@ -145,8 +148,39 @@ public class TranslationProfileManager {
 		}
 	}
 
-	private String getTodayDateString() {
-		return LocalDate.now().toString();
+	private String getCurrentQuotaDateString() {
+		ZoneId zoneId = getQuotaZoneId();
+		LocalTime resetTime = getQuotaResetTime();
+		ZonedDateTime now = ZonedDateTime.now(zoneId);
+
+		LocalDate quotaDate = now.toLocalDate();
+		if (now.toLocalTime().isBefore(resetTime)) {
+			quotaDate = quotaDate.minusDays(1);
+		}
+
+		return quotaDate.toString();
+	}
+
+	private ZoneId getQuotaZoneId() {
+		String timezone = plugin.getConfig().getString("translation.daily-quota.timezone", "UTC");
+
+		try {
+			return ZoneId.of(timezone);
+		} catch (Exception e) {
+			plugin.getLogger().warning("Invalid translation.daily-quota.timezone: " + timezone + ", falling back to UTC.");
+			return ZoneId.of("UTC");
+		}
+	}
+
+	private LocalTime getQuotaResetTime() {
+		String resetTimeText = plugin.getConfig().getString("translation.daily-quota.reset-time", "00:00");
+
+		try {
+			return LocalTime.parse(resetTimeText);
+		} catch (Exception e) {
+			plugin.getLogger().warning("Invalid translation.daily-quota.reset-time: " + resetTimeText + ", falling back to 00:00.");
+			return LocalTime.MIDNIGHT;
+		}
 	}
 
 	public String findSupportedLanguageCode(String languageCode) {

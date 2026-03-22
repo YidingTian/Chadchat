@@ -1,22 +1,91 @@
+# =========================================================
+# Chadchat main configuration
+# =========================================================
+# This file controls:
+# - chat format
+# - chat rate limits
+# - tracked commands
+# - translation
+# - mute display
+# - local moderation
+# - AI moderation
+# - debug logging
+#
+# After editing this file, run:
+#   /chadchat reload
+# or restart the server if needed.
+# =========================================================
+
+# Language file to load.
+# Example:
+#   en
+#   zh-CN
 language: en
 
+# =========================================================
+# Debug options
+# =========================================================
+# Enable extra console logs for troubleshooting.
+# Keep most of these disabled on production servers unless needed.
 debug:
+  # Master debug switch. Individual options below may still control categories.
   enabled: false
+
+  # Show local moderation keyword / pattern matching details.
   local-match: false
+
+  # Show raw AI / LLM response content in console.
   ai-raw-response: false
+
+  # Show final moderation decision details.
   moderation-result: true
+
+  # Show strike decay processing details.
   strike-decay: false
+
+  # Show whitelist matching / loading details.
   whitelist: false
+
+  # Show tracked command whitelist check details.
   command-whitelist: false
+
+  # Show tracked command content extraction details.
   command-content: false
+
+  # Show translation message registry activity, such as message ID registration.
+  translation-registry: false
+
+  # Show translation cache hit / miss / save details.
   translation-cache: false
+
+  # Show translation provider response details.
   translation-response: false
 
+# =========================================================
+# Chat display settings
+# =========================================================
 chat:
+  # Main public chat format.
+  # Available placeholders may include:
+  #   {translate_button}
+  #   {player_name}
+  #   {player_prefix}
+  #   {player_suffix}
+  #   {message}
   format: "{translate_button} {player_name}<white>: </white>{message}"
+
+  # PlaceholderAPI placeholder used for player prefix.
+  # Example with LuckPerms:
+  #   %luckperms_prefix%
   prefix-placeholder: "%luckperms_prefix%"
+
+  # PlaceholderAPI placeholder used for player suffix.
+  # Example with LuckPerms:
+  #   %luckperms_suffix%
   suffix-placeholder: "%luckperms_suffix%"
 
+  # Group-specific chat formats.
+  # The plugin should use the first matching permission entry.
   group-formats:
     enabled: true
     formats:
@@ -26,36 +95,87 @@ chat:
       - permission: "chadchat.format.vip"
         format: "{translate_button} <gold>[VIP]</gold> {player_name}{player_suffix}<yellow>: </yellow>{message}"
 
+# =========================================================
+# Chat anti-spam / rate limits
+# =========================================================
 chat-limits:
   messages:
+    # Limit how many messages a player can send within a time window.
     enabled: true
-    max-count: 5
-    per-seconds: 15
-  characters:
-    enabled: true
-    max-count: 300
-    per-seconds: 30
 
+    # Maximum number of messages allowed in the window below.
+    max-count: 5
+
+    # Time window in seconds.
+    per-seconds: 20
+
+  characters:
+    # Limit how many total characters a player can send within a time window.
+    enabled: true
+
+    # Maximum total characters allowed in the window below.
+    max-count: 400
+
+    # Time window in seconds.
+    per-seconds: 60
+
+# =========================================================
+# Tracked commands
+# =========================================================
+# These commands are treated like chat content and can be checked by moderation.
 tracked-commands:
   enabled: true
+
+  # Commands to inspect.
+  # Do NOT include the leading slash.
   list:
     - msg
     - tell
     - w
     - me
     - say
-  content-start-index:
-    msg: 2    #/msg %Player_Name% ^
-    tell: 2   #/tell %Player_Name% ^
-    w: 2      #/w %Player_Name% ^
-    me: 1     #/me *
-    say: 1    #/say *
 
+  # Defines where the actual user message starts in each command.
+  #
+  # Example:
+  #   /msg PlayerName hello there
+  #    [0]    [1]       [2...]
+  #
+  # So for /msg, the content starts at index 2.
+  content-start-index:
+    msg: 2
+    tell: 2
+    w: 2
+    me: 1
+    say: 1
+
+# =========================================================
+# Translation settings
+# =========================================================
 translation:
+  # Master switch for player translation features.
   enabled: true
+
+  # Default target language for players who have not selected one yet.
   default-language: en
+
   message-registry:
-    expire-minutes: 30
+    # How long a translatable message ID remains valid.
+    expire-minutes: 60
+
+  # Languages that players are allowed to select.
+  # Common codes:
+  #   en    = English
+  #   fr    = French
+  #   de    = German
+  #   es    = Spanish
+  #   ru    = Russian
+  #   zh-CN = Simplified Chinese
+  #   zh-TW = Traditional Chinese
+  #   ja    = Japanese
+  #   hi    = Hindi
+  #   ar    = Arabic
+  #   ko    = Korean
   supported-languages:
     - en
     - fr
@@ -63,94 +183,314 @@ translation:
     - es
     - ru
     - zh-CN
+    - zh-TW
+    - ja
+    - hi
+    - ar
+    - ko
+
+  # Maximum source text length allowed for a single translation request.
   max-length: 200
+
   daily-quota:
+    # Enable daily translation quota per player.
     enabled: true
+
+    # Maximum number of successful translation API calls per player per day.
+    # Cached results should normally not consume quota.
     amount: 200
+
+    # Daily reset time in HH:mm format.
     reset-time: "00:00"
+
+    # Time zone used for daily reset.
+    # Examples:
+    #   UTC
+    #   Asia/Shanghai
+    #   Europe/London
     timezone: "UTC"
+
   cache:
+    # Cache translated results to reduce repeated API calls.
     enabled: true
+
+    # How long a cached translation remains valid.
     expire-minutes: 60
+
+    # Maximum number of cached translation entries kept in memory.
     max-size: 1000
+
   button:
+    # Text displayed before translatable chat messages.
     text: "[🌐]"
+
   provider:
+    # Translation backend type.
+    # Recommended:
+    #   openai-compatible
     name: "openai-compatible"
+
+    # Base API URL for the translation provider.
+    #
+    # Common examples:
+    #
+    # OpenAI:
+    #   https://api.openai.com
+    #
+    # DeepSeek:
+    #   https://api.deepseek.com
+    #
+    # OpenRouter:
+    #   https://openrouter.ai/api
+    #
+    # Gemini official API:
+    #   https://generativelanguage.googleapis.com
+    #
+    # Claude official API:
+    #   https://api.anthropic.com
+    #
+    # Grok / xAI official API:
+    #   https://api.x.ai
+    #
+    # ZetaTech:
+    #   use the endpoint provided by your vendor or gateway
+    #
+    # Important:
+    # Not all providers accept OpenAI-style requests directly.
+    # If your plugin sends OpenAI-compatible requests, use a provider or gateway
+    # that explicitly supports OpenAI-compatible chat completions.
     base-url: "https://api.openai.com"
+
+    # API key used for translation requests.
     api-key: "YOUR_TRANSLATION_API_KEY"
+
+    # Model name used for translation.
+    # Pick a fast and low-cost model when possible.
+    #
+    # Common examples:
+    #
+    # OpenAI:
+    #   gpt-4o-mini
+    #   gpt-5-nano
+    #
+    # Gemini (only if supported by your gateway / compatibility layer):
+    #   gemini-1.5-flash
+    #   gemini-1.5-pro
+    #   gemini-2.0-flash
+    #
+    # Claude (only if supported by your gateway / compatibility layer):
+    #   claude-3-5-haiku
+    #   claude-3-5-sonnet
+    #
+    # Grok (only if supported by your gateway / compatibility layer):
+    #   grok-beta
+    #   grok-2
+    #
+    # DeepSeek:
+    #   deepseek-chat
+    #   deepseek-reasoner
+    #
+    # Example vendor-defined names:
+    #   zetatech-chat
+    #   zetatech-translate
     model: "gpt-5-nano"
+
   request:
-    timeout-millis: 5000
+    # Timeout for one translation request in milliseconds.
+    timeout-millis: 15000
+
+    # Whether to include the "temperature" field in the API request.
+    # For translation, this can often remain false.
     include-temperature: false
+
+    # Sampling temperature.
+    # Lower values are usually better for stable translation.
+    # Only used if include-temperature is true.
     temperature: 0.2
 
+# =========================================================
+# Mute display settings
+# =========================================================
 mute:
   name-prefix:
+    # Whether muted players should display a special prefix.
     enabled: true
-    text: "[muted] "
-    mode: direct
-    # direct = Use this plugin for prefix
-    # placeholder = Use papi for prefix, support for other plugins such as tab
-  refresh-interval-seconds: 5
 
+    # Prefix text shown for muted players.
+    text: "[muted] "
+
+    # Prefix mode:
+    #   direct      = this plugin directly handles the displayed prefix
+    #   placeholder = use PlaceholderAPI-based integration for compatibility
+    #                 with other plugins such as TAB
+    mode: direct
+
+  # How often mute display information should refresh.
+  refresh-interval-seconds: 10
+
+# =========================================================
+# Local moderation settings
+# =========================================================
 moderation:
   auto-mute:
+    # Automatically mute players when their strike count reaches thresholds below.
     enabled: true
+
+    # Name recorded as the operator in mute history.
     operator-name: "AutoModeration"
+
     strike-after-mute:
+      # What to do with strikes after an auto-mute is applied.
+      # Available modes:
+      #   set = replace current strike count with the value below
       mode: "set"
+
+      # Value used by the selected mode.
       value: 3
+
     stages:
       - threshold: 5
-        duration-seconds: 30
+        duration-seconds: 180
         reason: "Auto mute: reached 5 moderation strikes"
-      - threshold: 10
-        duration-seconds: 60
-        reason: "Auto mute: reached 10 moderation strikes"
-      - threshold: 15
-        duration-seconds: 1800
-        reason: "Auto mute: reached 15 moderation strikes"
-  strike-decay:
-    enabled: true
-    interval-seconds: 10
-    amount: 1
 
+      - threshold: 10
+        duration-seconds: 600
+        reason: "Auto mute: reached 10 moderation strikes"
+
+      - threshold: 15
+        duration-seconds: 3600
+        reason: "Auto mute: reached 15 moderation strikes"
+
+  strike-decay:
+    # Gradually reduce moderation strikes over time.
+    enabled: true
+
+    # How often strike decay runs.
+    interval-seconds: 1800
+
+    # How many strikes are removed each cycle.
+    amount: 3
+
+# =========================================================
+# Staff review notifications
+# =========================================================
 staff-review:
+  # Enable notifications for messages sent to manual review.
   enabled: true
+
+  # Permission required to receive review notifications.
   permission: "chadchat.notify.review"
+
+  # Whether the original sender should also receive their own review notification.
   notify-self: false
 
-
+# =========================================================
+# AI moderation settings
+# =========================================================
 ai-moderation:
+  # Master switch for AI-based moderation.
   enabled: false
 
+  # Moderation mode:
+  #   LOCAL_ONLY    = only use local keyword / rule checks
+  #   LOCAL_THEN_AI = use local checks first, call AI only when needed
+  #   AI_ALL        = send all eligible messages to AI
   mode: "LOCAL_THEN_AI"
-  # 可选:
-  # LOCAL_ONLY
-  # LOCAL_THEN_AI
-  # AI_ALL
 
   provider:
+    # AI backend type.
+    # Recommended:
+    #   openai-compatible
     name: "openai-compatible"
+
+    # Base API URL for moderation requests.
+    #
+    # Common examples:
+    #
+    # OpenAI:
+    #   https://api.openai.com
+    #
+    # DeepSeek:
+    #   https://api.deepseek.com
+    #
+    # OpenRouter:
+    #   https://openrouter.ai/api
+    #
+    # Gemini official API:
+    #   https://generativelanguage.googleapis.com
+    #
+    # Claude official API:
+    #   https://api.anthropic.com
+    #
+    # Grok / xAI official API:
+    #   https://api.x.ai
+    #
+    # ZetaTech:
+    #   use the endpoint provided by your vendor
+    #
+    # Important:
+    # Not all official APIs are OpenAI-compatible.
+    # If this plugin sends OpenAI-style requests, use a provider or gateway
+    # that supports OpenAI-compatible chat completions.
     base-url: "https://api.openai.com"
-    # https://api.openai.com
+
+    # API key used for moderation requests.
     api-key: "YOUR_API_KEY"
+
+    # Model name used for moderation / classification.
+    #
+    # Common examples:
+    #
+    # OpenAI:
+    #   gpt-4o-mini
+    #   gpt-5-nano
+    #
+    # Gemini (only if supported by your gateway / compatibility layer):
+    #   gemini-1.5-flash
+    #   gemini-1.5-pro
+    #   gemini-2.0-flash
+    #
+    # Claude (only if supported by your gateway / compatibility layer):
+    #   claude-3-5-haiku
+    #   claude-3-5-sonnet
+    #
+    # Grok (only if supported by your gateway / compatibility layer):
+    #   grok-beta
+    #   grok-2
+    #
+    # DeepSeek:
+    #   deepseek-chat
+    #   deepseek-reasoner
+    #
+    # Example vendor-defined names:
+    #   zetatech-chat
+    #   zetatech-moderation
     model: "gpt-4o-mini"
-    # gpt-5-nano
 
   request:
-    timeout-millis: 5000
+    # Timeout for one AI moderation request in milliseconds.
+    timeout-millis: 15000
+
+    # Whether to include the "temperature" field in the API request.
+    # For moderation / classification tasks, false is usually recommended.
     include-temperature: false
-    temperature: 1.0
+
+    # Sampling temperature.
+    # Lower values are usually better for stable classification.
+    # Only used if include-temperature is true.
+    temperature: 0.2
 
   trigger:
+    # If true, even messages that seem safe locally may still be sent to AI.
     review-safe-messages: false
+
+    # Minimum local score required before AI is called in LOCAL_THEN_AI mode.
     min-local-score: 70
 
   fallback:
-    on-error: "ALLOW"
-    # 可选:
-    # ALLOW = AI失败时放行，使用本地结果
-    # BLOCK = AI失败时拦截
-    # LOCAL = AI失败时退回本地结果
+    # What to do if the AI request fails.
+    # Available values:
+    #   ALLOW = allow the message / use safe behavior
+    #   BLOCK = block the message when AI fails
+    #   LOCAL = fall back to local moderation result
+    on-error: "LOCAL"
