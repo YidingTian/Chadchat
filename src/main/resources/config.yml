@@ -11,16 +11,18 @@ debug:
   command-content: false
 
 chat:
-  format: "{translate_button} {player_name}: {message}"
+  format: "{translate_button} {player_name}<white>: </white>{message}"
+  prefix-placeholder: "%luckperms_prefix%"
+  suffix-placeholder: "%luckperms_suffix%"
 
   group-formats:
     enabled: true
     formats:
       - permission: "chadchat.format.admin"
-        format: "{translate_button} [Admin] %player_name%: {message}"
+        format: "{translate_button} <gold>[Admin]</gold> {player_prefix}{player_name}{player_suffix}<white>: </white>{message}"
 
       - permission: "chadchat.format.vip"
-        format: "{translate_button} [VIP] %player_name%: {message}"
+        format: "{translate_button} <gold>[VIP]</gold> {player_name}{player_suffix}<yellow>: </yellow>{message}"
 
 chat-limits:
   messages:

@@ -2,7 +2,7 @@ plugins {
     id 'java'
 }
 group = 'basementhost.randomchad.Chadchat'
-version = '0.2.0'
+version = '0.2.2'
 repositories {
     mavenCentral()
     maven {

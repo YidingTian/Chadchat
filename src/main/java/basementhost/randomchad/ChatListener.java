@@ -6,6 +6,9 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -15,6 +18,7 @@ import org.bukkit.event.Listener;
 public class ChatListener implements Listener {
 
 	private final ChadchatPlugin plugin;
+	private final MiniMessage miniMessage = MiniMessage.miniMessage();
 
 	public ChatListener(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -184,44 +188,40 @@ public class ChatListener implements Listener {
 	}
 
 	private Component buildChatLine(Player player, String message, Component translateButton) {
-		String format = applyPlaceholders(player, plugin.getChatFormatForPlayer(player));
-		Component result = Component.empty();
-		int index = 0;
-		while (index < format.length()) {
-			int nextTranslateButton = format.indexOf("{translate_button}", index);
-			int nextPlayerName = format.indexOf("{player_name}", index);
-			int nextMessage = format.indexOf("{message}", index);
-			int nextPlaceholder = -1;
-			String matchedPlaceholder = null;
-			if (nextTranslateButton != -1 && (nextPlaceholder == -1 || nextTranslateButton < nextPlaceholder)) {
-				nextPlaceholder = nextTranslateButton;
-				matchedPlaceholder = "{translate_button}";
-			}
-			if (nextPlayerName != -1 && (nextPlaceholder == -1 || nextPlayerName < nextPlaceholder)) {
-				nextPlaceholder = nextPlayerName;
-				matchedPlaceholder = "{player_name}";
-			}
-			if (nextMessage != -1 && (nextPlaceholder == -1 || nextMessage < nextPlaceholder)) {
-				nextPlaceholder = nextMessage;
-				matchedPlaceholder = "{message}";
-			}
-			if (nextPlaceholder == -1) {
-				result = result.append(Component.text(format.substring(index)));
-				break;
-			}
-			if (nextPlaceholder > index) {
-				result = result.append(Component.text(format.substring(index, nextPlaceholder)));
-			}
-			if ("{translate_button}".equals(matchedPlaceholder)) {
-				result = result.append(translateButton);
-			} else if ("{player_name}".equals(matchedPlaceholder)) {
-				result = result.append(plugin.getDisplayNameForChat(player));
-			} else if ("{message}".equals(matchedPlaceholder)) {
-				result = result.append(Component.text(message, NamedTextColor.WHITE));
-			}
-			index = nextPlaceholder + matchedPlaceholder.length();
+		String format = plugin.getChatFormatForPlayer(player);
+		if (format == null || format.isEmpty()) {
+			format = "{translate_button} {player_name}: {message}";
 		}
-		return result;
+
+		format = applyPlaceholders(player, format);
+		format = convertInternalPlaceholdersToMiniMessageTags(format);
+
+		Component playerPrefixComponent = parseLegacyText(plugin.getPlayerPrefixForChat(player));
+		Component playerSuffixComponent = parseLegacyText(plugin.getPlayerSuffixForChat(player));
+		Component playerNameComponent = plugin.getDisplayNameForChat(player);
+		Component messageComponent = Component.text(message, NamedTextColor.WHITE);
+
+		return miniMessage.deserialize(
+				format,
+				Placeholder.component("translate_button", translateButton),
+				Placeholder.component("player_prefix", playerPrefixComponent),
+				Placeholder.component("player_suffix", playerSuffixComponent),
+				Placeholder.component("player_name", playerNameComponent),
+				Placeholder.component("message", messageComponent)
+		);
+	}
+
+	private String convertInternalPlaceholdersToMiniMessageTags(String text) {
+		if (text == null || text.isEmpty()) {
+			return "";
+		}
+
+		return text
+				.replace("{translate_button}", "<translate_button>")
+				.replace("{player_prefix}", "<player_prefix>")
+				.replace("{player_suffix}", "<player_suffix>")
+				.replace("{player_name}", "<player_name>")
+				.replace("{message}", "<message>");
 	}
 
 	private void broadcastPlayerMessage(Player player, String message) {
@@ -237,13 +237,23 @@ public class ChatListener implements Listener {
 		Bukkit.broadcast(chatLine);
 	}
 
+	private Component parseLegacyText(String text) {
+		if (text == null || text.isEmpty()) {
+			return Component.empty();
+		}
+
+		return LegacyComponentSerializer.legacyAmpersand().deserialize(text);
+	}
+
 	private String applyPlaceholders(Player player, String text) {
 		if (text == null) {
 			return "";
 		}
+
 		if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") == null) {
 			return text;
 		}
+
 		return PlaceholderAPI.setPlaceholders(player, text);
 	}
 }

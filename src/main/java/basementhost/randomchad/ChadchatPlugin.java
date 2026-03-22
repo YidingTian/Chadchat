@@ -157,6 +157,12 @@ public final class ChadchatPlugin extends JavaPlugin {
 		return translationMessageRegistry;
 	}
 
+	public String getChatPrefixPlaceholder() {
+		return getConfig().getString("chat.prefix-placeholder", "%vault_prefix%");
+	}
+	public String getChatSuffixPlaceholder() {
+		return getConfig().getString("chat.suffix-placeholder", "%luckperms_suffix%");
+	}
 	public String getChatFormat() {
 		return getConfig().getString("chat.format", "{translate_button} {player_name}: {message}");
 	}
@@ -245,7 +251,19 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		return getChatFormat();
 	}
+	public String getPlayerSuffixForChat(Player player) {
+		String placeholder = getChatSuffixPlaceholder();
 
+		if (placeholder == null || placeholder.isEmpty()) {
+			return "";
+		}
+
+		if (getServer().getPluginManager().getPlugin("PlaceholderAPI") == null) {
+			return "";
+		}
+
+		return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, placeholder);
+	}
 	private void startStrikeDecayTask() {
 		if (!getConfig().getBoolean("moderation.strike-decay.enabled", false)) {
 			getLogger().info("Strike decay is disabled.");
@@ -277,6 +295,17 @@ public final class ChadchatPlugin extends JavaPlugin {
 		}, intervalTicks, intervalTicks);
 
 		getLogger().info("Strike decay task started: every " + intervalSeconds + " seconds, reduce by " + amount + ".");
+	}
+
+	public String getPlayerPrefixForChat(Player player) {
+		String placeholder = getChatPrefixPlaceholder();
+		if (placeholder == null || placeholder.isEmpty()) {
+			return "";
+		}
+		if (getServer().getPluginManager().getPlugin("PlaceholderAPI") == null) {
+			return "";
+		}
+		return me.clip.placeholderapi.PlaceholderAPI.setPlaceholders(player, placeholder);
 	}
 
 	public Component getDisplayNameForChat(Player player) {
