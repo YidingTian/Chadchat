@@ -1,5 +1,6 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.translation.TranslationApiKeyManager;
 import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.translation.TranslationCacheManager;
 import basementhost.randomchad.translation.TranslationMessageRegistry;
@@ -14,9 +15,8 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
-//TIP To <b>Run</b> code, press <shortcut actionId="Run"/> or
-// click the <icon src="AllIcons.Actions.Execute"/> icon in the gutter.
 public final class ChadchatPlugin extends JavaPlugin {
 	private ChatRateLimiter chatRateLimiter;
 	private LanguageManager languageManager;
@@ -36,6 +36,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private TranslationMessageRegistry translationMessageRegistry;
 	private TranslationService translationService;
 	private TranslationCacheManager translationCacheManager;
+	private TranslationApiKeyManager translationApiKeyManager;
 
 	@Override
 	public void onEnable() {
@@ -59,10 +60,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 		whitelistManager.load();
 
 		initializeTranslationComponents();
+		initializeModerationComponents();
 
-		LocalModerationService localModerationService = new LocalModerationService(this);
-		AiModerationService aiModerationService = new OpenAiCompatibleModerationService(this);
-		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
 		moderationStrikeManager = new ModerationStrikeManager();
 
 		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
@@ -100,11 +99,70 @@ public final class ChadchatPlugin extends JavaPlugin {
 		translationProfileManager = new TranslationProfileManager(this);
 		translationMessageRegistry = new TranslationMessageRegistry(this);
 		translationCacheManager = new TranslationCacheManager(this);
-		translationService = new OpenAiCompatibleTranslationService(this);
+		translationApiKeyManager = new TranslationApiKeyManager(this);
+		translationService = createTranslationService();
 	}
 
 	public void reloadTranslationComponents() {
 		initializeTranslationComponents();
+		getLogger().info("[Chadchat] Translation components reloaded.");
+	}
+
+	private TranslationService createTranslationService() {
+		String providerName = getConfig().getString("translation.provider.name", "openai-compatible");
+		String normalized = normalizeProviderName(providerName);
+
+		switch (normalized) {
+			case "openai-compatible":
+			case "openai":
+			case "chat-completions":
+				getLogger().info("[Chadchat] Using translation provider: " + providerName);
+				return new OpenAiCompatibleTranslationService(this);
+			default:
+				getLogger().warning("[Chadchat] Unknown translation provider '" + providerName
+						+ "', falling back to openai-compatible.");
+				return new OpenAiCompatibleTranslationService(this);
+		}
+	}
+
+	private void initializeModerationComponents() {
+		LocalModerationService localModerationService = new LocalModerationService(this);
+		AiModerationService aiModerationService = createAiModerationService();
+		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
+	}
+
+	public void reloadModerationComponents() {
+		initializeModerationComponents();
+		getLogger().info("[Chadchat] Moderation components reloaded.");
+	}
+
+	private AiModerationService createAiModerationService() {
+		if (!getConfig().getBoolean("ai-moderation.enabled", false)) {
+			getLogger().info("[Chadchat] AI moderation disabled. Using NoopAiModerationService.");
+			return new NoopAiModerationService();
+		}
+
+		String providerName = getConfig().getString("ai-moderation.provider.name", "openai-compatible");
+		String normalized = normalizeProviderName(providerName);
+
+		switch (normalized) {
+			case "openai-compatible":
+			case "openai":
+			case "chat-completions":
+				getLogger().info("[Chadchat] Using AI moderation provider: " + providerName);
+				return new OpenAiCompatibleModerationService(this);
+			default:
+				getLogger().warning("[Chadchat] Unknown AI moderation provider '" + providerName
+						+ "', falling back to openai-compatible.");
+				return new OpenAiCompatibleModerationService(this);
+		}
+	}
+
+	private String normalizeProviderName(String providerName) {
+		if (providerName == null || providerName.isBlank()) {
+			return "openai-compatible";
+		}
+		return providerName.trim().toLowerCase(Locale.ROOT);
 	}
 
 	public ChatRateLimiter getChatRateLimiter() {
@@ -174,6 +232,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public TranslationCacheManager getTranslationCacheManager() {
 		return translationCacheManager;
+	}
+
+	public TranslationApiKeyManager getTranslationApiKeyManager() {
+		return translationApiKeyManager;
 	}
 
 	public String getChatPrefixPlaceholder() {

@@ -30,36 +30,28 @@ language: en
 debug:
   # Master debug switch. Individual options below may still control categories.
   enabled: false
-
   # Show local moderation keyword / pattern matching details.
   local-match: false
-
   # Show raw AI / LLM response content in console.
   ai-raw-response: false
-
   # Show final moderation decision details.
   moderation-result: true
-
   # Show strike decay processing details.
   strike-decay: false
-
   # Show whitelist matching / loading details.
   whitelist: false
-
   # Show tracked command whitelist check details.
   command-whitelist: false
-
   # Show tracked command content extraction details.
   command-content: false
-
   # Show translation message registry activity, such as message ID registration.
   translation-registry: false
-
   # Show translation cache hit / miss / save details.
   translation-cache: false
-
   # Show translation provider response details.
   translation-response: false
+  # Show translation API key pool selection / cooldown details.
+  translation-key-pool: false
 
 # =========================================================
 # Chat display settings
@@ -164,18 +156,6 @@ translation:
     expire-minutes: 60
 
   # Languages that players are allowed to select.
-  # Common codes:
-  #   en    = English
-  #   fr    = French
-  #   de    = German
-  #   es    = Spanish
-  #   ru    = Russian
-  #   zh-CN = Simplified Chinese
-  #   zh-TW = Traditional Chinese
-  #   ja    = Japanese
-  #   hi    = Hindi
-  #   ar    = Arabic
-  #   ko    = Korean
   supported-languages:
     - en
     - fr
@@ -204,10 +184,6 @@ translation:
     reset-time: "00:00"
 
     # Time zone used for daily reset.
-    # Examples:
-    #   UTC
-    #   Asia/Shanghai
-    #   Europe/London
     timezone: "UTC"
 
   cache:
@@ -225,86 +201,52 @@ translation:
     text: "[🌐]"
 
   provider:
-    # Translation backend type.
-    # Recommended:
-    #   openai-compatible
+    # Provider type used by this plugin.
     name: "openai-compatible"
 
     # Base API URL for the translation provider.
-    #
-    # Common examples:
-    #
-    # OpenAI:
-    #   https://api.openai.com
-    #
-    # DeepSeek:
-    #   https://api.deepseek.com
-    #
-    # OpenRouter:
-    #   https://openrouter.ai/api
-    #
-    # Gemini official API:
-    #   https://generativelanguage.googleapis.com
-    #
-    # Claude official API:
-    #   https://api.anthropic.com
-    #
-    # Grok / xAI official API:
-    #   https://api.x.ai
-    #
-    # ZetaTech:
-    #   use the endpoint provided by your vendor or gateway
-    #
-    # Important:
-    # Not all providers accept OpenAI-style requests directly.
-    # If your plugin sends OpenAI-compatible requests, use a provider or gateway
-    # that explicitly supports OpenAI-compatible chat completions.
+    # Do NOT include /v1/chat/completions here.
     base-url: "https://api.openai.com"
 
-    # API key used for translation requests.
+    # Legacy single key.
+    # Used only when api-keys is empty.
     api-key: "YOUR_TRANSLATION_API_KEY"
 
+    # Preferred multi-key list.
+    # If this list is not empty, it will be used instead of api-key.
+    api-keys:
+      - "YOUR_TRANSLATION_API_KEY_1"
+      - "YOUR_TRANSLATION_API_KEY_2"
+
     # Model name used for translation.
-    # Pick a fast and low-cost model when possible.
-    #
-    # Common examples:
-    #
-    # OpenAI:
-    #   gpt-4o-mini
-    #   gpt-5-nano
-    #
-    # Gemini (only if supported by your gateway / compatibility layer):
-    #   gemini-1.5-flash
-    #   gemini-1.5-pro
-    #   gemini-2.0-flash
-    #
-    # Claude (only if supported by your gateway / compatibility layer):
-    #   claude-3-5-haiku
-    #   claude-3-5-sonnet
-    #
-    # Grok (only if supported by your gateway / compatibility layer):
-    #   grok-beta
-    #   grok-2
-    #
-    # DeepSeek:
-    #   deepseek-chat
-    #   deepseek-reasoner
-    #
-    # Example vendor-defined names:
-    #   zetatech-chat
-    #   zetatech-translate
     model: "gpt-5-nano"
+
+    key-selection:
+      # Supported values:
+      #   round-robin = rotate between available keys
+      #   failover    = always try earlier keys first, fall back only when needed
+      strategy: "round-robin"
+
+      # How many additional keys may be tried after the first attempt.
+      #
+      # Example:
+      #   max-retries: 0  -> try only 1 key total
+      #   max-retries: 1  -> try up to 2 keys total
+      #   max-retries: 2  -> try up to 3 keys total
+      max-retries: 2
+
+      # When a retryable error happens (such as 429 / timeout / 503),
+      # the failed key will be skipped for this cooldown period.
+      cooldown-seconds: 60
 
   request:
     # Timeout for one translation request in milliseconds.
     timeout-millis: 15000
 
     # Whether to include the "temperature" field in the API request.
-    # For translation, this can often remain false.
     include-temperature: false
 
     # Sampling temperature.
-    # Lower values are usually better for stable translation.
     # Only used if include-temperature is true.
     temperature: 0.2
 
@@ -387,85 +329,83 @@ staff-review:
 # =========================================================
 # AI moderation settings
 # =========================================================
-ai-moderation:
-  # Master switch for AI-based moderation.
-  enabled: false
-
-  # Moderation mode:
-  #   LOCAL_ONLY    = only use local keyword / rule checks
-  #   LOCAL_THEN_AI = use local checks first, call AI only when needed
-  #   AI_ALL        = send all eligible messages to AI
-  mode: "LOCAL_THEN_AI"
-
   provider:
-    # AI backend type.
-    # Recommended:
+    # Provider type used by this plugin.
+    #
+    # Current supported value:
     #   openai-compatible
+    #
+    # This plugin currently sends OpenAI-style Chat Completions requests:
+    #   POST {base-url}/v1/chat/completions
+    #
+    # So the target service MUST support an OpenAI-compatible API.
     name: "openai-compatible"
 
     # Base API URL for moderation requests.
     #
-    # Common examples:
+    # Recommended OpenAI-compatible examples:
     #
-    # OpenAI:
+    # OpenAI official:
     #   https://api.openai.com
     #
-    # DeepSeek:
+    # DeepSeek official:
     #   https://api.deepseek.com
     #
     # OpenRouter:
     #   https://openrouter.ai/api
     #
-    # Gemini official API:
-    #   https://generativelanguage.googleapis.com
+    # Ollama local OpenAI-compatible endpoint:
+    #   http://localhost:11434
     #
-    # Claude official API:
-    #   https://api.anthropic.com
+    # SiliconFlow (if your account / endpoint provides OpenAI-compatible access):
+    #   https://api.siliconflow.cn
     #
-    # Grok / xAI official API:
-    #   https://api.x.ai
-    #
-    # ZetaTech:
-    #   use the endpoint provided by your vendor
+    # Zetatech
+    #  https://api.zetatechs.com
     #
     # Important:
-    # Not all official APIs are OpenAI-compatible.
-    # If this plugin sends OpenAI-style requests, use a provider or gateway
-    # that supports OpenAI-compatible chat completions.
+    # - Do NOT include the trailing /v1/chat/completions part here.
+    # - This plugin will append /v1/chat/completions automatically.
+    # - Not every LLM vendor's official API is OpenAI-compatible.
+    # - If you use a gateway / proxy / relay, make sure it supports OpenAI-style
+    #   chat completions requests.
     base-url: "https://api.openai.com"
 
     # API key used for moderation requests.
+    #
+    # For local Ollama OpenAI-compatible mode, an API key is usually not required
+    # by the server, but this plugin currently expects a non-empty value.
+    # You may place a placeholder string such as:
+    #   api-key: "ollama"
     api-key: "YOUR_API_KEY"
 
     # Model name used for moderation / classification.
     #
-    # Common examples:
+    # Recommended examples:
     #
     # OpenAI:
     #   gpt-4o-mini
     #   gpt-5-nano
     #
-    # Gemini (only if supported by your gateway / compatibility layer):
-    #   gemini-1.5-flash
-    #   gemini-1.5-pro
-    #   gemini-2.0-flash
-    #
-    # Claude (only if supported by your gateway / compatibility layer):
-    #   claude-3-5-haiku
-    #   claude-3-5-sonnet
-    #
-    # Grok (only if supported by your gateway / compatibility layer):
-    #   grok-beta
-    #   grok-2
-    #
     # DeepSeek:
     #   deepseek-chat
     #   deepseek-reasoner
     #
-    # Example vendor-defined names:
-    #   zetatech-chat
-    #   zetatech-moderation
-    model: "gpt-4o-mini"
+    # OpenRouter:
+    #   openai/gpt-4o-mini
+    #   openai/gpt-5-nano
+    #   deepseek/deepseek-chat
+    #
+    # Ollama local:
+    #   llama3.2
+    #   qwen2.5
+    #   gemma
+    #   mistral
+    #
+    # Tip:
+    # Use a stable, fast model for moderation. Lower latency is usually more
+    # important than maximum creativity for this task.
+    model: "gpt-5-nano"
 
   request:
     # Timeout for one AI moderation request in milliseconds.

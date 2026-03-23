@@ -50,6 +50,7 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.getWordListManager().load();
 			plugin.reloadModerationSettings();
 			plugin.reloadTranslationComponents();
+			plugin.reloadModerationComponents();
 			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			plugin.restartMuteRefreshTask();
 			plugin.getWhitelistManager().reload();

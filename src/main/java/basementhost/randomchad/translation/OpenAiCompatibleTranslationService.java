@@ -6,11 +6,16 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
 
 public class OpenAiCompatibleTranslationService implements TranslationService {
 
@@ -22,64 +27,113 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 	@Override
 	public TranslationResult translate(String text, String targetLanguage) {
+		TranslationApiKeyManager keyManager = plugin.getTranslationApiKeyManager();
+
+		if (keyManager == null || !keyManager.hasConfiguredKeys()) {
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation API key is missing",
+					false,
+					null
+			);
+		}
+
+		int maxAttempts = 1 + Math.max(0, keyManager.getMaxRetries());
+		Set<String> usedKeys = new HashSet<>();
+		TranslationResult lastFailure = null;
+
+		for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+			String apiKey = keyManager.selectNextKey(usedKeys);
+
+			if (apiKey == null) {
+				if (plugin.isDebugSectionEnabled("translation-key-pool")) {
+					plugin.getLogger().warning(
+							"[Chadchat] No available translation API key for attempt "
+									+ attempt + "/" + maxAttempts + "."
+					);
+				}
+				break;
+			}
+
+			usedKeys.add(apiKey);
+
+			if (plugin.isDebugSectionEnabled("translation-key-pool")) {
+				plugin.getLogger().info(
+						"[Chadchat] Translation attempt "
+								+ attempt + "/" + maxAttempts
+								+ " using key pool strategy " + keyManager.getStrategy() + "."
+				);
+			}
+
+			TranslationResult result = doTranslateOnce(text, targetLanguage, apiKey);
+
+			if (result.isSuccess()) {
+				return result;
+			}
+
+			lastFailure = result;
+
+			if (!result.isRetryable()) {
+				return result;
+			}
+
+			keyManager.markKeyFailed(apiKey);
+
+			if (plugin.isDebugSectionEnabled("translation-key-pool")) {
+				plugin.getLogger().warning(
+						"[Chadchat] Translation attempt "
+								+ attempt + "/" + maxAttempts
+								+ " failed with retryable error"
+								+ (result.getHttpStatusCode() != null ? " (HTTP " + result.getHttpStatusCode() + ")" : "")
+								+ ". Trying next available key if any."
+				);
+			}
+		}
+
+		if (lastFailure != null) {
+			return lastFailure;
+		}
+
+		return TranslationResult.failure(
+				text,
+				targetLanguage,
+				"No available translation API key",
+				true,
+				null
+		);
+	}
+
+	private TranslationResult doTranslateOnce(String text, String targetLanguage, String apiKey) {
+		String baseUrl = plugin.getConfig().getString("translation.provider.base-url", "https://api.openai.com");
+		String model = plugin.getConfig().getString("translation.provider.model", "gpt-4o-mini");
+		int timeoutMillis = plugin.getConfig().getInt("translation.request.timeout-millis", 5000);
+
+		if (apiKey == null || apiKey.isBlank()) {
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation API key is missing",
+					false,
+					null
+			);
+		}
+
+		String endpoint = normalizeBaseUrl(baseUrl) + "/v1/chat/completions";
+
 		try {
-			String baseUrl = plugin.getConfig().getString("translation.provider.base-url", "https://api.openai.com");
-			String apiKey = plugin.getConfig().getString("translation.provider.api-key", "");
-			String model = plugin.getConfig().getString("translation.provider.model", "gpt-4o-mini");
-			int timeoutMillis = plugin.getConfig().getInt("translation.request.timeout-millis", 5000);
-
-			if (apiKey == null || apiKey.isBlank()) {
-				return TranslationResult.failure(text, targetLanguage, "Translation API key is missing");
-			}
-
-			String endpoint = normalizeBaseUrl(baseUrl) + "/v1/chat/completions";
-
-			String systemPrompt = """
-					You are a translation engine for a Minecraft server chat plugin.
-					Translate the user's message into the requested target language.
-					Rules:
-					- Output ONLY the translated text
-					- Do not explain anything
-					- Do not add quotes
-					- Do not add markdown
-					- Do not add code blocks
-					- Preserve the original meaning and tone as naturally as possible
-					- Keep player slang or game-related wording natural when possible
-					""";
-
-			String userPrompt = """
-					Target language: %s
-					Text: %s
-					""".formatted(targetLanguage, text);
-
-			JsonObject requestBody = new JsonObject();
-			requestBody.addProperty("model", model);
-
-			boolean includeTemperature = plugin.getConfig().getBoolean("translation.request.include-temperature", false);
-			double temperature = plugin.getConfig().getDouble("translation.request.temperature", 0.2);
-			if (includeTemperature) {
-				requestBody.addProperty("temperature", temperature);
-			}
-
-			JsonArray messages = new JsonArray();
-
-			JsonObject systemMessage = new JsonObject();
-			systemMessage.addProperty("role", "system");
-			systemMessage.addProperty("content", systemPrompt);
-			messages.add(systemMessage);
-
-			JsonObject userMessage = new JsonObject();
-			userMessage.addProperty("role", "user");
-			userMessage.addProperty("content", userPrompt);
-			messages.add(userMessage);
-
-			requestBody.add("messages", messages);
-
-			String responseText = sendPostRequest(endpoint, apiKey, requestBody.toString(), timeoutMillis);
+			String requestBody = buildRequestBody(text, targetLanguage, model);
+			String responseText = sendPostRequest(endpoint, apiKey, requestBody, timeoutMillis);
 			String translatedText = extractAssistantContent(responseText).trim();
 
 			if (translatedText.isEmpty()) {
-				return TranslationResult.failure(text, targetLanguage, "Translation API returned empty text");
+				return TranslationResult.failure(
+						text,
+						targetLanguage,
+						"Translation API returned empty text",
+						false,
+						200
+				);
 			}
 
 			if (plugin.isDebugSectionEnabled("translation-response")) {
@@ -87,10 +141,111 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			}
 
 			return TranslationResult.success(text, translatedText, targetLanguage);
+		} catch (HttpRequestException e) {
+			if (plugin.isDebugSectionEnabled("translation-response")) {
+				plugin.getLogger().warning(
+						"Translation HTTP request failed: status="
+								+ e.getStatusCode()
+								+ ", retryable=" + e.isRetryable()
+								+ ", body=" + e.getResponseBody()
+				);
+			} else {
+				plugin.getLogger().warning(
+						"Translation HTTP request failed: status="
+								+ e.getStatusCode()
+								+ ", retryable=" + e.isRetryable()
+				);
+			}
+
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation request failed with HTTP " + e.getStatusCode(),
+					e.isRetryable(),
+					e.getStatusCode()
+			);
+		} catch (SocketTimeoutException e) {
+			plugin.getLogger().warning("Translation request timed out: " + e.getMessage());
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation request timed out",
+					true,
+					null
+			);
+		} catch (IOException e) {
+			plugin.getLogger().warning("Translation network request failed: " + e.getMessage());
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation network request failed",
+					true,
+					null
+			);
+		} catch (RuntimeException e) {
+			plugin.getLogger().warning("Translation response parsing failed: " + e.getMessage());
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation response parsing failed",
+					false,
+					null
+			);
 		} catch (Exception e) {
 			plugin.getLogger().warning("Translation request failed: " + e.getMessage());
-			return TranslationResult.failure(text, targetLanguage, "Translation request failed");
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"Translation request failed",
+					false,
+					null
+			);
 		}
+	}
+
+	private String buildRequestBody(String text, String targetLanguage, String model) {
+		String systemPrompt = """
+				You are a translation engine for a Minecraft server chat plugin.
+				Translate the user's message into the requested target language.
+				Rules:
+				- Output ONLY the translated text
+				- Do not explain anything
+				- Do not add quotes
+				- Do not add markdown
+				- Do not add code blocks
+				- Preserve the original meaning and tone as naturally as possible
+				- Keep player slang or game-related wording natural when possible
+				""";
+
+		String userPrompt = """
+				Target language: %s
+				Text: %s
+				""".formatted(targetLanguage, text);
+
+		JsonObject requestBody = new JsonObject();
+		requestBody.addProperty("model", model);
+
+		boolean includeTemperature = plugin.getConfig().getBoolean("translation.request.include-temperature", false);
+		double temperature = plugin.getConfig().getDouble("translation.request.temperature", 0.2);
+		if (includeTemperature) {
+			requestBody.addProperty("temperature", temperature);
+		}
+
+		JsonArray messages = new JsonArray();
+
+		JsonObject systemMessage = new JsonObject();
+		systemMessage.addProperty("role", "system");
+		systemMessage.addProperty("content", systemPrompt);
+		messages.add(systemMessage);
+
+		JsonObject userMessage = new JsonObject();
+		userMessage.addProperty("role", "user");
+		userMessage.addProperty("content", userPrompt);
+		messages.add(userMessage);
+
+		requestBody.add("messages", messages);
+
+		return requestBody.toString();
 	}
 
 	private String sendPostRequest(String endpoint, String apiKey, String body, int timeoutMillis) throws Exception {
@@ -110,23 +265,35 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		}
 
 		int responseCode = connection.getResponseCode();
-		BufferedReader reader;
+		String responseBody = readResponseBody(connection, responseCode);
 
-		if (responseCode >= 200 && responseCode < 300) {
-			reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
-		} else {
-			reader = new BufferedReader(new InputStreamReader(connection.getErrorStream(), StandardCharsets.UTF_8));
+		if (responseCode < 200 || responseCode >= 300) {
+			throw new HttpRequestException(
+					"HTTP " + responseCode,
+					responseCode,
+					responseBody,
+					isRetryableHttpStatus(responseCode)
+			);
+		}
+
+		return responseBody;
+	}
+
+	private String readResponseBody(HttpURLConnection connection, int responseCode) throws IOException {
+		InputStream stream = responseCode >= 200 && responseCode < 300
+				? connection.getInputStream()
+				: connection.getErrorStream();
+
+		if (stream == null) {
+			return "";
 		}
 
 		StringBuilder response = new StringBuilder();
-		String line;
-		while ((line = reader.readLine()) != null) {
-			response.append(line);
-		}
-		reader.close();
-
-		if (responseCode < 200 || responseCode >= 300) {
-			throw new RuntimeException("HTTP " + responseCode + ": " + response);
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				response.append(line);
+			}
 		}
 
 		return response.toString();
@@ -150,10 +317,47 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		return messageObject.get("content").getAsString();
 	}
 
+	private boolean isRetryableHttpStatus(int statusCode) {
+		return statusCode == 408
+				|| statusCode == 429
+				|| statusCode == 500
+				|| statusCode == 502
+				|| statusCode == 503
+				|| statusCode == 504;
+	}
+
 	private String normalizeBaseUrl(String baseUrl) {
+		if (baseUrl == null || baseUrl.isBlank()) {
+			return "https://api.openai.com";
+		}
 		if (baseUrl.endsWith("/")) {
 			return baseUrl.substring(0, baseUrl.length() - 1);
 		}
 		return baseUrl;
+	}
+
+	private static class HttpRequestException extends Exception {
+		private final int statusCode;
+		private final String responseBody;
+		private final boolean retryable;
+
+		public HttpRequestException(String message, int statusCode, String responseBody, boolean retryable) {
+			super(message);
+			this.statusCode = statusCode;
+			this.responseBody = responseBody;
+			this.retryable = retryable;
+		}
+
+		public int getStatusCode() {
+			return statusCode;
+		}
+
+		public String getResponseBody() {
+			return responseBody;
+		}
+
+		public boolean isRetryable() {
+			return retryable;
+		}
 	}
 }
