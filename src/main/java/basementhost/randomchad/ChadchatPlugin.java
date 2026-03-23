@@ -37,6 +37,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private TranslationService translationService;
 	private TranslationCacheManager translationCacheManager;
 	private TranslationApiKeyManager translationApiKeyManager;
+	private ModerationApiKeyManager moderationApiKeyManager;
 
 	@Override
 	public void onEnable() {
@@ -54,6 +55,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		historyManager = new HistoryManager(this);
 		moderationActionHandler = new ModerationActionHandler(this);
 		moderationLogManager = new ModerationLogManager(this);
+		moderationApiKeyManager = new ModerationApiKeyManager(this);
 		wordListManager = new WordListManager(this);
 		wordListManager.load();
 		whitelistManager = new WhitelistManager(this);
@@ -126,6 +128,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 
 	private void initializeModerationComponents() {
+		moderationApiKeyManager = new ModerationApiKeyManager(this);
 		LocalModerationService localModerationService = new LocalModerationService(this);
 		AiModerationService aiModerationService = createAiModerationService();
 		moderationService = new HybridModerationService(this, localModerationService, aiModerationService);
@@ -236,6 +239,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public TranslationApiKeyManager getTranslationApiKeyManager() {
 		return translationApiKeyManager;
+	}
+
+	public ModerationApiKeyManager getModerationApiKeyManager() {
+		return moderationApiKeyManager;
 	}
 
 	public String getChatPrefixPlaceholder() {

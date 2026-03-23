@@ -52,6 +52,8 @@ debug:
   translation-response: false
   # Show translation API key pool selection / cooldown details.
   translation-key-pool: false
+  # Show AI moderation API key pool selection / cooldown details.
+  moderation-key-pool: false
 
 # =========================================================
 # Chat display settings
@@ -271,7 +273,7 @@ mute:
   refresh-interval-seconds: 10
 
 # =========================================================
-# Local moderation settings
+# Moderation settings
 # =========================================================
 moderation:
   auto-mute:
@@ -329,6 +331,16 @@ staff-review:
 # =========================================================
 # AI moderation settings
 # =========================================================
+ai-moderation:
+  # Master switch for AI moderation features.
+  enabled: true
+
+  # Available modes:
+  #   LOCAL_ONLY   = only local moderation
+  #   LOCAL_THEN_AI = local moderation first, then send suspicious content to AI
+  #   AI_ALL       = always send all messages to AI
+  mode: "LOCAL_THEN_AI"
+
   provider:
     # Provider type used by this plugin.
     #
@@ -343,69 +355,41 @@ staff-review:
 
     # Base API URL for moderation requests.
     #
-    # Recommended OpenAI-compatible examples:
-    #
-    # OpenAI official:
-    #   https://api.openai.com
-    #
-    # DeepSeek official:
-    #   https://api.deepseek.com
-    #
-    # OpenRouter:
-    #   https://openrouter.ai/api
-    #
-    # Ollama local OpenAI-compatible endpoint:
-    #   http://localhost:11434
-    #
-    # SiliconFlow (if your account / endpoint provides OpenAI-compatible access):
-    #   https://api.siliconflow.cn
-    #
-    # Zetatech
-    #  https://api.zetatechs.com
-    #
     # Important:
     # - Do NOT include the trailing /v1/chat/completions part here.
     # - This plugin will append /v1/chat/completions automatically.
-    # - Not every LLM vendor's official API is OpenAI-compatible.
-    # - If you use a gateway / proxy / relay, make sure it supports OpenAI-style
-    #   chat completions requests.
     base-url: "https://api.openai.com"
 
-    # API key used for moderation requests.
-    #
-    # For local Ollama OpenAI-compatible mode, an API key is usually not required
-    # by the server, but this plugin currently expects a non-empty value.
-    # You may place a placeholder string such as:
-    #   api-key: "ollama"
-    api-key: "YOUR_API_KEY"
+    # Legacy single key.
+    # Used only when api-keys is empty.
+    api-key: "YOUR_MODERATION_API_KEY"
+
+    # Preferred multi-key list.
+    # If this list is not empty, it will be used instead of api-key.
+    api-keys:
+      - "YOUR_MODERATION_API_KEY_1"
+      - "YOUR_MODERATION_API_KEY_2"
 
     # Model name used for moderation / classification.
-    #
-    # Recommended examples:
-    #
-    # OpenAI:
-    #   gpt-4o-mini
-    #   gpt-5-nano
-    #
-    # DeepSeek:
-    #   deepseek-chat
-    #   deepseek-reasoner
-    #
-    # OpenRouter:
-    #   openai/gpt-4o-mini
-    #   openai/gpt-5-nano
-    #   deepseek/deepseek-chat
-    #
-    # Ollama local:
-    #   llama3.2
-    #   qwen2.5
-    #   gemma
-    #   mistral
-    #
-    # Tip:
-    # Use a stable, fast model for moderation. Lower latency is usually more
-    # important than maximum creativity for this task.
     model: "gpt-5-nano"
+
+    key-selection:
+      # Supported values:
+      #   round-robin = rotate between available keys
+      #   failover    = always try earlier keys first, fall back only when needed
+      strategy: "round-robin"
+
+      # How many additional keys may be tried after the first attempt.
+      #
+      # Example:
+      #   max-retries: 0  -> try only 1 key total
+      #   max-retries: 1  -> try up to 2 keys total
+      #   max-retries: 2  -> try up to 3 keys total
+      max-retries: 2
+
+      # When a retryable error happens (such as 429 / timeout / 503),
+      # the failed key will be skipped for this cooldown period.
+      cooldown-seconds: 60
 
   request:
     # Timeout for one AI moderation request in milliseconds.
