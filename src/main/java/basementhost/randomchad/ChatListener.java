@@ -224,10 +224,76 @@ public class ChatListener implements Listener {
 				.replace("{message}", "<message>");
 	}
 
-	private void broadcastPlayerMessage(Player player, String message) {
-		Component translateButton = buildTranslateButton(player, message);
-		Component chatLine = buildChatLine(player, message, translateButton);
-		Bukkit.broadcast(chatLine);
+	private void broadcastPlayerMessage(Player sender, String message) {
+		Component translateButton = buildTranslateButton(sender, message);
+		Component normalChatLine = buildChatLine(sender, message, translateButton);
+
+		for (Player viewer : Bukkit.getOnlinePlayers()) {
+			if (shouldHideOriginalMessageForViewer(sender, viewer)) {
+				Component replacement = buildBlockedPlaceholderForViewer(sender, viewer);
+				if (replacement != null) {
+					viewer.sendMessage(replacement);
+				}
+				continue;
+			}
+
+			viewer.sendMessage(normalChatLine);
+		}
+
+		Bukkit.getConsoleSender().sendMessage(normalChatLine);
+	}
+
+	private boolean shouldHideOriginalMessageForViewer(Player sender, Player viewer) {
+		if (sender == null || viewer == null) {
+			return false;
+		}
+
+		if (!plugin.getConfig().getBoolean("ignore-system.enabled", true)) {
+			return false;
+		}
+
+		if (sender.getUniqueId().equals(viewer.getUniqueId())) {
+			return false;
+		}
+
+		return plugin.getIgnoreManager().isIgnoring(viewer.getUniqueId(), sender.getUniqueId());
+	}
+
+	private Component buildBlockedPlaceholderForViewer(Player sender, Player viewer) {
+		String mode = plugin.getConfig().getString("ignore-system.blocked-message-display.mode", "hidden");
+		if (mode == null) {
+			mode = "hidden";
+		}
+
+		mode = mode.trim().toLowerCase();
+
+		if (mode.equals("hidden")) {
+			return null;
+		}
+
+		if (!mode.equals("placeholder")) {
+			return null;
+		}
+
+		String format = plugin.getConfig().getString(
+				"ignore-system.blocked-message-display.format",
+				"<gray>[来自 {player} 的已屏蔽信息]</gray>"
+		);
+
+		if (format == null || format.isBlank()) {
+			format = "<gray>[来自 {player} 的已屏蔽信息]</gray>";
+		}
+
+		String senderName = sender.getName() == null ? "Unknown" : sender.getName();
+		String resolved = format.replace("{player}", senderName);
+
+		resolved = applyPlaceholders(viewer, resolved);
+
+		try {
+			return miniMessage.deserialize(resolved);
+		} catch (Exception e) {
+			return Component.text("[Blocked message from " + senderName + "]", NamedTextColor.GRAY);
+		}
 	}
 
 	private Component buildTranslateButton(Player player, String message) {

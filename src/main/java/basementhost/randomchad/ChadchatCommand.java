@@ -12,7 +12,11 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 // Handle commands
@@ -37,6 +41,10 @@ public class ChadchatCommand implements CommandExecutor {
 			return handleTranslateCommand(sender, args, lang);
 		}
 
+		if (isIgnoreSubcommand(args[0])) {
+			return handleIgnoreCommand(sender, args, lang);
+		}
+
 		if (!sender.hasPermission("chadchat.admin")) {
 			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
 			return true;
@@ -54,6 +62,7 @@ public class ChadchatCommand implements CommandExecutor {
 			plugin.getMuteDisplayManager().refreshAllOnlinePlayers();
 			plugin.restartMuteRefreshTask();
 			plugin.getWhitelistManager().reload();
+			plugin.getIgnoreManager().reload();
 			sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("command.reload-success")));
 			return true;
 		}
@@ -244,7 +253,7 @@ public class ChadchatCommand implements CommandExecutor {
 							"{player}", targetName
 					))
 			));
-			java.util.List<java.util.Map<String, Object>> historyList =
+			List<Map<String, Object>> historyList =
 					plugin.getHistoryManager().getHistoryByPlayerName(targetName);
 			if (historyList.isEmpty()) {
 				sender.sendMessage(Component.text(lang.getMessage("command.history-empty")));
@@ -281,6 +290,141 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		sender.sendMessage(Component.text(lang.getMessage("command.unknown-subcommand")));
+		return true;
+	}
+
+	private boolean isIgnoreSubcommand(String subcommand) {
+		return subcommand.equalsIgnoreCase("ignore")
+				|| subcommand.equalsIgnoreCase("block")
+				|| subcommand.equalsIgnoreCase("unignore")
+				|| subcommand.equalsIgnoreCase("unblock")
+				|| subcommand.equalsIgnoreCase("ignorelist");
+	}
+
+	private boolean handleIgnoreCommand(CommandSender sender, String[] args, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			sender.sendMessage(Component.text(lang.getMessage("ignore.player-only")));
+			return true;
+		}
+
+		String subcommand = args[0].toLowerCase();
+
+		if (subcommand.equals("ignorelist")) {
+			return handleIgnoreList(player, lang);
+		}
+
+		if (args.length < 2) {
+			if (subcommand.equals("ignore")) {
+				player.sendMessage(Component.text(lang.getMessage("ignore.usage-ignore")));
+				return true;
+			}
+			if (subcommand.equals("block")) {
+				player.sendMessage(Component.text(lang.getMessage("ignore.usage-block")));
+				return true;
+			}
+			if (subcommand.equals("unignore")) {
+				player.sendMessage(Component.text(lang.getMessage("ignore.usage-unignore")));
+				return true;
+			}
+			if (subcommand.equals("unblock")) {
+				player.sendMessage(Component.text(lang.getMessage("ignore.usage-unblock")));
+				return true;
+			}
+			return true;
+		}
+
+		Player target = Bukkit.getPlayerExact(args[1]);
+		if (target == null || !target.isOnline()) {
+			player.sendMessage(Component.text(lang.getMessage("ignore.target-not-found-online")));
+			return true;
+		}
+
+		if (player.getUniqueId().equals(target.getUniqueId())) {
+			player.sendMessage(Component.text(lang.getMessage("ignore.cannot-ignore-self")));
+			return true;
+		}
+
+		if (subcommand.equals("ignore") || subcommand.equals("block")) {
+			boolean added = plugin.getIgnoreManager().ignorePlayer(player.getUniqueId(), target.getUniqueId());
+
+			if (added) {
+				player.sendMessage(Component.text(
+						lang.getMessage("ignore.ignore-added", Map.of(
+								"{player}", target.getName()
+						))
+				));
+			} else {
+				player.sendMessage(Component.text(
+						lang.getMessage("ignore.ignore-already-added", Map.of(
+								"{player}", target.getName()
+						))
+				));
+			}
+			return true;
+		}
+
+		if (subcommand.equals("unignore") || subcommand.equals("unblock")) {
+			boolean removed = plugin.getIgnoreManager().unignorePlayer(player.getUniqueId(), target.getUniqueId());
+
+			if (removed) {
+				player.sendMessage(Component.text(
+						lang.getMessage("ignore.ignore-removed", Map.of(
+								"{player}", target.getName()
+						))
+				));
+			} else {
+				player.sendMessage(Component.text(
+						lang.getMessage("ignore.ignore-not-found", Map.of(
+								"{player}", target.getName()
+						))
+				));
+			}
+			return true;
+		}
+
+		return true;
+	}
+
+	private boolean handleIgnoreList(Player player, LanguageManager lang) {
+		Set<UUID> ignoredSet = plugin.getIgnoreManager().getIgnoredPlayers(player.getUniqueId());
+
+		if (ignoredSet.isEmpty()) {
+			player.sendMessage(Component.text(lang.getMessage("ignore.list-empty")));
+			return true;
+		}
+
+		List<String> names = new ArrayList<>();
+		for (UUID uuid : ignoredSet) {
+			if (uuid == null) {
+				continue;
+			}
+
+			OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(uuid);
+			String name = offlinePlayer.getName();
+
+			if (name == null || name.isBlank()) {
+				name = uuid.toString();
+			}
+
+			names.add(name);
+		}
+
+		names.sort(String.CASE_INSENSITIVE_ORDER);
+
+		player.sendMessage(Component.text(
+				lang.getMessage("ignore.list-header", Map.of(
+						"{count}", String.valueOf(names.size())
+				))
+		));
+
+		for (String name : names) {
+			player.sendMessage(Component.text(
+					lang.getMessage("ignore.list-entry", Map.of(
+							"{player}", name
+					))
+			));
+		}
+
 		return true;
 	}
 
@@ -322,7 +466,7 @@ public class ChadchatCommand implements CommandExecutor {
 			return handleTranslateInfoCommand(sender, lang);
 		}
 
-		java.util.List<String> usages = new java.util.ArrayList<>();
+		List<String> usages = new ArrayList<>();
 
 		if (canUseTranslateLanguage(sender)) {
 			usages.add(lang.getMessage("translation.language-usage"));
@@ -572,14 +716,15 @@ public class ChadchatCommand implements CommandExecutor {
 		return value;
 	}
 
-	private java.util.List<String> buildSupportedLanguageDisplayLines(LanguageManager lang) {
-		java.util.List<String> lines = new java.util.ArrayList<>();
+	private List<String> buildSupportedLanguageDisplayLines(LanguageManager lang) {
+		List<String> lines = new ArrayList<>();
 
 		for (String languageCode : plugin.getConfig().getStringList("translation.supported-languages")) {
 			String displayName = getLanguageDisplayName(lang, languageCode);
 			lines.add(languageCode + " - " + displayName);
 		}
 
+		lines.sort(Comparator.naturalOrder());
 		return lines;
 	}
 

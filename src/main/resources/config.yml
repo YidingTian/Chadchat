@@ -418,3 +418,10 @@ ai-moderation:
     #   BLOCK = block the message when AI fails
     #   LOCAL = fall back to local moderation result
     on-error: "LOCAL"
+
+
+ignore-system:
+  enabled: true
+  blocked-message-display:
+    mode: "hidden" # hidden / placeholder
+    format: "<gray>[来自 {player} 的已屏蔽信息]</gray>"

@@ -38,6 +38,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private TranslationCacheManager translationCacheManager;
 	private TranslationApiKeyManager translationApiKeyManager;
 	private ModerationApiKeyManager moderationApiKeyManager;
+	private IgnoreManager ignoreManager;
 
 	@Override
 	public void onEnable() {
@@ -60,6 +61,8 @@ public final class ChadchatPlugin extends JavaPlugin {
 		wordListManager.load();
 		whitelistManager = new WhitelistManager(this);
 		whitelistManager.load();
+		ignoreManager = new IgnoreManager(this);
+		ignoreManager.load();
 
 		initializeTranslationComponents();
 		initializeModerationComponents();
@@ -88,6 +91,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	@Override
 	public void onDisable() {
+		if (ignoreManager != null) {
+			ignoreManager.save();
+		}
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
 		}
@@ -243,6 +249,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public ModerationApiKeyManager getModerationApiKeyManager() {
 		return moderationApiKeyManager;
+	}
+
+	public IgnoreManager getIgnoreManager() {
+		return ignoreManager;
 	}
 
 	public String getChatPrefixPlaceholder() {

@@ -1,6 +1,7 @@
 package basementhost.randomchad;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -14,6 +15,7 @@ import java.util.Map;
 public class CommandListener implements Listener {
 	private final ChadchatPlugin plugin;
 	private final java.util.Set<String> replayingCommands = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
+	private final MiniMessage miniMessage = MiniMessage.miniMessage();
 
 	public CommandListener(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -71,6 +73,10 @@ public class CommandListener implements Listener {
 		}
 
 		if (!commandArguments.isEmpty() && plugin.getWhitelistManager().isWhitelisted(player, commandArguments)) {
+			return;
+		}
+
+		if (!continueIfNotBlockedPrivateMessage(player, parts, commandLabel, event)) {
 			return;
 		}
 
@@ -197,9 +203,103 @@ public class CommandListener implements Listener {
 			return;
 		}
 
+		String commandWithoutSlash = fullCommand.substring(1).trim();
+		if (!commandWithoutSlash.isEmpty()) {
+			String[] parts = commandWithoutSlash.split("\\s+");
+			if (parts.length > 0) {
+				String commandLabel = parts[0].toLowerCase();
+
+				if (isBlockedPrivateMessageCommand(commandLabel)) {
+					Player targetPlayer = extractPrivateMessageTarget(parts);
+					if (targetPlayer != null && plugin.getIgnoreManager().isIgnoring(targetPlayer.getUniqueId(), player.getUniqueId())) {
+						notifyBlockedSenderIfNeeded(player, targetPlayer);
+						return;
+					}
+				}
+			}
+		}
+
 		String replayKey = player.getUniqueId() + ":" + fullCommand;
 		replayingCommands.add(replayKey);
 		Bukkit.dispatchCommand(player, fullCommand.substring(1));
+	}
+
+	private boolean continueIfNotBlockedPrivateMessage(Player sender, String[] parts, String commandLabel, PlayerCommandPreprocessEvent event) {
+		if (!plugin.getConfig().getBoolean("ignore-system.enabled", true)) {
+			return true;
+		}
+
+		if (!isBlockedPrivateMessageCommand(commandLabel)) {
+			return true;
+		}
+
+		Player targetPlayer = extractPrivateMessageTarget(parts);
+		if (targetPlayer == null) {
+			return true;
+		}
+
+		if (!plugin.getIgnoreManager().isIgnoring(targetPlayer.getUniqueId(), sender.getUniqueId())) {
+			return true;
+		}
+
+		event.setCancelled(true);
+		notifyBlockedSenderIfNeeded(sender, targetPlayer);
+		return false;
+	}
+
+	private boolean isBlockedPrivateMessageCommand(String commandLabel) {
+		if (commandLabel == null || commandLabel.isBlank()) {
+			return false;
+		}
+
+		return commandLabel.equalsIgnoreCase("msg")
+				|| commandLabel.equalsIgnoreCase("tell")
+				|| commandLabel.equalsIgnoreCase("w");
+	}
+
+	private Player extractPrivateMessageTarget(String[] parts) {
+		if (parts == null || parts.length < 2) {
+			return null;
+		}
+
+		String targetName = parts[1];
+		if (targetName == null || targetName.isBlank()) {
+			return null;
+		}
+
+		return Bukkit.getPlayerExact(targetName);
+	}
+
+	private void notifyBlockedSenderIfNeeded(Player sender, Player targetPlayer) {
+		if (sender == null) {
+			return;
+		}
+
+		boolean notifyBlockedSender = plugin.getConfig().getBoolean(
+				"ignore-system.private-message.notify-blocked-sender",
+				true
+		);
+
+		if (!notifyBlockedSender) {
+			return;
+		}
+
+		String rawMessage = plugin.getLanguageManager().getMessage("ignore.blocked-sender-message");
+		if (rawMessage == null || rawMessage.isBlank()) {
+			rawMessage = "Your message could not be delivered because that player is ignoring you.";
+		}
+
+		String targetName = targetPlayer != null && targetPlayer.getName() != null
+				? targetPlayer.getName()
+				: "player";
+
+		String resolved = rawMessage.replace("{player}", targetName);
+
+		try {
+			sender.sendMessage(miniMessage.deserialize(resolved));
+		} catch (Exception e) {
+			sender.sendMessage(Component.text("Your message could not be delivered because that player is ignoring you."));
+		}
 	}
 
 	private String extractCommandContent(String[] parts, String commandLabel) {

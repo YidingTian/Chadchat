@@ -24,6 +24,22 @@ public class ChadchatTabCompleter implements TabCompleter {
 		if (args.length == 1) {
 			String input = args[0].toLowerCase();
 
+			if ("ignore".startsWith(input)) {
+				completions.add("ignore");
+			}
+			if ("block".startsWith(input)) {
+				completions.add("block");
+			}
+			if ("unignore".startsWith(input)) {
+				completions.add("unignore");
+			}
+			if ("unblock".startsWith(input)) {
+				completions.add("unblock");
+			}
+			if ("ignorelist".startsWith(input)) {
+				completions.add("ignorelist");
+			}
+
 			if (sender.hasPermission("chadchat.admin")) {
 				if ("reload".startsWith(input)) {
 					completions.add("reload");
@@ -48,6 +64,22 @@ public class ChadchatTabCompleter implements TabCompleter {
 				}
 			}
 
+			return completions;
+		}
+
+		if (isIgnorePlayerArgumentCommand(args[0])) {
+			if (args.length == 2) {
+				String input = args[1].toLowerCase();
+				for (Player player : Bukkit.getOnlinePlayers()) {
+					if (player.getName().toLowerCase().startsWith(input)) {
+						completions.add(player.getName());
+					}
+				}
+			}
+			return completions;
+		}
+
+		if (args[0].equalsIgnoreCase("ignorelist")) {
 			return completions;
 		}
 
@@ -127,6 +159,13 @@ public class ChadchatTabCompleter implements TabCompleter {
 		}
 
 		return completions;
+	}
+
+	private boolean isIgnorePlayerArgumentCommand(String subcommand) {
+		return subcommand.equalsIgnoreCase("ignore")
+				|| subcommand.equalsIgnoreCase("block")
+				|| subcommand.equalsIgnoreCase("unignore")
+				|| subcommand.equalsIgnoreCase("unblock");
 	}
 
 	private boolean hasAnyTranslatePermission(CommandSender sender) {
