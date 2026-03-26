@@ -307,6 +307,11 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		if (!player.hasPermission("chadchat.ignore")) {
+			player.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+			return true;
+		}
+
 		String subcommand = args[0].toLowerCase();
 
 		if (subcommand.equals("ignorelist")) {
