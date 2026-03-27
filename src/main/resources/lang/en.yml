@@ -11,7 +11,7 @@ messages:
 
 command:
   no-permission: "You do not have permission to use this command."
-  usage: "Usage: /chadchat reload | /chadchat mute <player> <duration|permanent> [reason] | /chadchat unmute <player> | /chadchat status <player> | /chadchat history <player>"
+  usage: "Usage: /chadchat reload | /chadchat mute <player> <duration|permanent> [reason] | /chadchat unmute <player> | /chadchat status <player> | /chadchat history <player> | /chadchat ignore <player> | /chadchat block <player> | /chadchat unignore <player> | /chadchat unblock <player> | /chadchat ignorelist | /chadchat translate <language|view|quota|info> | /chadchat quota translate <add|reduce|set|check> <player> [amount]"
   unknown-subcommand: "Unknown subcommand."
   reload-success: "Chadchat config and language files have been reloaded."
   player-not-found: "Player not found."
@@ -60,7 +60,7 @@ translation:
   disabled: "Translation is currently disabled."
   empty-message: "This message has no translatable text."
   too-long: "This message is too long to translate."
-  quota-exceeded: "You have reached your daily translation quota."
+  quota-exceeded: "You do not have enough translation quota."
   translating: "Translating..."
   failed: "Translation failed: {reason}"
   result: "[Translation] {sender} ({language}): {text}"
@@ -74,6 +74,15 @@ translation:
   available-languages-header: "Available languages:"
   info-supported-languages-header: "Supported languages:"
   button-hover: "Press to get translation"
+
+  quota-admin-usage: "Usage: /chadchat quota translate <add|reduce|set|check> <player> [amount]"
+  quota-admin-player-not-found: "Player not found."
+  quota-admin-invalid-amount: "Amount must be a non-negative integer."
+  quota-admin-add-success: "Added {amount} translation quota to {player}. New balance: {balance}"
+  quota-admin-reduce-success: "Reduced {amount} translation quota from {player}. New balance: {balance}"
+  quota-admin-set-success: "Set {player}'s translation quota to {balance}."
+  quota-admin-check: "{player}'s translation quota: {balance}"
+
 translation-language-names:
   en: "English"
   fr: "French"

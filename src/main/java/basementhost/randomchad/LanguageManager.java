@@ -14,7 +14,7 @@ public class LanguageManager {
 		if (!langFolder.exists()) {
 			langFolder.mkdirs();
 		}
-		saveLangFileIfNotExists("cn.yml");
+		saveLangFileIfNotExists("zh-CN.yml");
 		saveLangFileIfNotExists("en.yml");
 		String language = plugin.getConfig().getString("language", "en");
 		String fileName = language + ".yml";
