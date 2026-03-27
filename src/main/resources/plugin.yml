@@ -1,15 +1,15 @@
 name: Chadchat
-version: 0.4.1
+version: 0.5.0
 main: basementhost.randomchad.ChadchatPlugin
 api-version: '1.21'
-description: Chat moderation, mute, ignore/block, history, whitelist, and translation plugin with rate limiting and AI/local filtering
+description: Chat moderation, mute, ignore/block, history, whitelist, and translation plugin with rate limiting, quota management, and AI/local filtering
 author: Random_Chad
 softdepend: [PlaceholderAPI]
 
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|translate>
+    usage: /chadchat <reload|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|translate|quota>
 
 permissions:
   chadchat.admin:
@@ -39,6 +39,22 @@ permissions:
   chadchat.ignore:
     description: Allows players to use ignore and block commands
     default: true
+
+  chadchat.quota.admin:
+    description: Allows admins to add, reduce, set, and check player translation quota
+    default: op
+
+  chadchat.quota.group.default:
+    description: Default translation quota group
+    default: true
+
+  chadchat.quota.group.vip:
+    description: VIP translation quota group
+    default: false
+
+  chadchat.quota.group.premium:
+    description: Premium translation quota group
+    default: false
 
   chadchat.bypass.mute:
     description: Allows player to bypass mute restrictions

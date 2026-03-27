@@ -41,6 +41,10 @@ public class ChadchatCommand implements CommandExecutor {
 			return handleTranslateCommand(sender, args, lang);
 		}
 
+		if (args[0].equalsIgnoreCase("quota")) {
+			return handleQuotaAdminCommand(sender, args, lang);
+		}
+
 		if (isIgnoreSubcommand(args[0])) {
 			return handleIgnoreCommand(sender, args, lang);
 		}
@@ -564,9 +568,7 @@ public class ChadchatCommand implements CommandExecutor {
 		final TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
 		final TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
 
-		if (profileManager.resetQuotaIfNeeded(profile)) {
-			profileManager.saveProfile(profile);
-		}
+		profileManager.refillQuotaIfNeeded(player, profile);
 
 		String profileLanguage = profile.getTargetLanguage();
 		final String targetLanguage = (profileLanguage == null || profileLanguage.isBlank())
@@ -591,7 +593,7 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
-		final boolean quotaEnabled = plugin.getConfig().getBoolean("translation.daily-quota.enabled", true);
+		final boolean quotaEnabled = plugin.getConfig().getBoolean("translation.quota.enabled", true);
 		if (quotaEnabled && profile.getRemainingQuota() <= 0) {
 			player.sendMessage(Component.text(lang.getMessage("translation.quota-exceeded")));
 			return true;
@@ -658,9 +660,8 @@ public class ChadchatCommand implements CommandExecutor {
 		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
 		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
 
-		if (profileManager.resetQuotaIfNeeded(profile)) {
-			profileManager.saveProfile(profile);
-		}
+		profileManager.refillQuotaIfNeeded(player, profile);
+		profileManager.saveProfile(profile);
 
 		String languageCode = profile.getTargetLanguage();
 		if (languageCode == null || languageCode.isBlank()) {
@@ -680,6 +681,193 @@ public class ChadchatCommand implements CommandExecutor {
 		));
 
 		return true;
+	}
+
+	private boolean handleQuotaAdminCommand(CommandSender sender, String[] args, LanguageManager lang) {
+		if (!sender.hasPermission("chadchat.quota.admin")) {
+			sender.sendMessage(Component.text(lang.getMessage("command.no-permission")));
+			return true;
+		}
+
+		if (args.length < 3 || !args[1].equalsIgnoreCase("translate")) {
+			sendQuotaAdminUsage(sender, lang);
+			return true;
+		}
+
+		String action = args[2].toLowerCase();
+		if (action.equals("check")) {
+			if (args.length < 4) {
+				sendQuotaAdminUsage(sender, lang);
+				return true;
+			}
+			return handleQuotaAdminCheck(sender, args[3], lang);
+		}
+
+		if (action.equals("add") || action.equals("reduce") || action.equals("set")) {
+			if (args.length < 5) {
+				sendQuotaAdminUsage(sender, lang);
+				return true;
+			}
+
+			String playerName = args[3];
+			String amountText = args[4];
+			int amount;
+
+			try {
+				amount = Integer.parseInt(amountText);
+			} catch (NumberFormatException e) {
+				sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+				return true;
+			}
+
+			if (amount < 0) {
+				sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+				return true;
+			}
+
+			return handleQuotaAdminModify(sender, action, playerName, amount, lang);
+		}
+
+		sendQuotaAdminUsage(sender, lang);
+		return true;
+	}
+
+	private boolean handleQuotaAdminCheck(CommandSender sender, String playerName, LanguageManager lang) {
+		OfflinePlayer target = Bukkit.getOfflinePlayer(playerName);
+		if (!target.hasPlayedBefore() && !target.isOnline()) {
+			sender.sendMessage(Component.text(getQuotaAdminPlayerNotFoundMessage(lang)));
+			return true;
+		}
+
+		String targetName = target.getName() != null ? target.getName() : playerName;
+		TranslationProfile profile = plugin.getTranslationProfileManager().loadOrCreateProfile(target.getUniqueId());
+
+		if (target.isOnline() && target.getPlayer() != null) {
+			plugin.getTranslationProfileManager().refillQuotaIfNeeded(target.getPlayer(), profile);
+			plugin.getTranslationProfileManager().saveProfile(profile);
+		}
+
+		sender.sendMessage(Component.text(
+				getQuotaAdminCheckMessage(lang, targetName, profile.getRemainingQuota())
+		));
+		return true;
+	}
+
+	private boolean handleQuotaAdminModify(CommandSender sender, String action, String playerName, int amount, LanguageManager lang) {
+		OfflinePlayer target = Bukkit.getOfflinePlayer(playerName);
+		if (!target.hasPlayedBefore() && !target.isOnline()) {
+			sender.sendMessage(Component.text(getQuotaAdminPlayerNotFoundMessage(lang)));
+			return true;
+		}
+
+		String targetName = target.getName() != null ? target.getName() : playerName;
+		UUID targetUuid = target.getUniqueId();
+		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+
+		boolean success;
+		if (action.equals("add")) {
+			success = profileManager.addQuota(targetUuid, amount);
+		} else if (action.equals("reduce")) {
+			success = profileManager.reduceQuota(targetUuid, amount);
+		} else if (action.equals("set")) {
+			success = profileManager.setQuota(targetUuid, amount);
+		} else {
+			sendQuotaAdminUsage(sender, lang);
+			return true;
+		}
+
+		if (!success) {
+			sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+			return true;
+		}
+
+		TranslationProfile updatedProfile = profileManager.loadOrCreateProfile(targetUuid);
+		int balance = updatedProfile.getRemainingQuota();
+
+		if (action.equals("add")) {
+			sender.sendMessage(Component.text(
+					getQuotaAdminAddSuccessMessage(lang, targetName, amount, balance)
+			));
+			return true;
+		}
+
+		if (action.equals("reduce")) {
+			sender.sendMessage(Component.text(
+					getQuotaAdminReduceSuccessMessage(lang, targetName, amount, balance)
+			));
+			return true;
+		}
+
+		sender.sendMessage(Component.text(
+				getQuotaAdminSetSuccessMessage(lang, targetName, balance)
+		));
+		return true;
+	}
+
+	private void sendQuotaAdminUsage(CommandSender sender, LanguageManager lang) {
+		String message = lang.getMessage("translation.quota-admin-usage");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-usage")) {
+			message = "Usage: /chadchat quota translate <add|reduce|set|check> <player> [amount]";
+		}
+		sender.sendMessage(Component.text(message));
+	}
+
+	private String getQuotaAdminPlayerNotFoundMessage(LanguageManager lang) {
+		String message = lang.getMessage("translation.quota-admin-player-not-found");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-player-not-found")) {
+			return "Player not found.";
+		}
+		return message;
+	}
+
+	private String getQuotaAdminInvalidAmountMessage(LanguageManager lang) {
+		String message = lang.getMessage("translation.quota-admin-invalid-amount");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-invalid-amount")) {
+			return "Amount must be a non-negative integer.";
+		}
+		return message;
+	}
+
+	private String getQuotaAdminCheckMessage(LanguageManager lang, String playerName, int balance) {
+		String message = lang.getMessage("translation.quota-admin-check");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-check")) {
+			message = "{player}'s translation quota: {balance}";
+		}
+		return message
+				.replace("{player}", playerName)
+				.replace("{balance}", String.valueOf(balance));
+	}
+
+	private String getQuotaAdminAddSuccessMessage(LanguageManager lang, String playerName, int amount, int balance) {
+		String message = lang.getMessage("translation.quota-admin-add-success");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-add-success")) {
+			message = "Added {amount} translation quota to {player}. New balance: {balance}";
+		}
+		return message
+				.replace("{amount}", String.valueOf(amount))
+				.replace("{player}", playerName)
+				.replace("{balance}", String.valueOf(balance));
+	}
+
+	private String getQuotaAdminReduceSuccessMessage(LanguageManager lang, String playerName, int amount, int balance) {
+		String message = lang.getMessage("translation.quota-admin-reduce-success");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-reduce-success")) {
+			message = "Reduced {amount} translation quota from {player}. New balance: {balance}";
+		}
+		return message
+				.replace("{amount}", String.valueOf(amount))
+				.replace("{player}", playerName)
+				.replace("{balance}", String.valueOf(balance));
+	}
+
+	private String getQuotaAdminSetSuccessMessage(LanguageManager lang, String playerName, int balance) {
+		String message = lang.getMessage("translation.quota-admin-set-success");
+		if (message == null || message.isBlank() || message.equals("translation.quota-admin-set-success")) {
+			message = "Set {player}'s translation quota to {balance}.";
+		}
+		return message
+				.replace("{player}", playerName)
+				.replace("{balance}", String.valueOf(balance));
 	}
 
 	private boolean hasAnyTranslatePermission(CommandSender sender) {
@@ -755,9 +943,8 @@ public class ChadchatCommand implements CommandExecutor {
 		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
 		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
 
-		if (profileManager.resetQuotaIfNeeded(profile)) {
-			profileManager.saveProfile(profile);
-		}
+		profileManager.refillQuotaIfNeeded(player, profile);
+		profileManager.saveProfile(profile);
 
 		String languageCode = profile.getTargetLanguage();
 		if (languageCode == null || languageCode.isBlank()) {

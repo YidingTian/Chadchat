@@ -1,15 +1,14 @@
 package basementhost.randomchad.translation;
 
 import basementhost.randomchad.ChadchatPlugin;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +30,7 @@ public class TranslationProfileManager {
 
 		if (!file.exists()) {
 			TranslationProfile profile = createDefaultProfile(uuid);
+			applyInitialQuotaIfNeeded(profile);
 			saveProfile(profile);
 			return profile;
 		}
@@ -39,8 +39,27 @@ public class TranslationProfileManager {
 
 		String uuidString = config.getString("uuid", uuid.toString());
 		String targetLanguage = config.getString("target-language", getDefaultLanguage());
-		int remainingQuota = config.getInt("remaining-quota", getDailyQuotaAmount());
-		String lastResetDate = config.getString("last-reset-date", getCurrentQuotaDateString());
+
+		int remainingQuota;
+		if (config.contains("remaining-quota")) {
+			remainingQuota = Math.max(0, config.getInt("remaining-quota", 0));
+		} else {
+			remainingQuota = getFirstJoinAmount();
+		}
+
+		boolean receivedInitialQuota;
+		if (config.contains("received-initial-quota")) {
+			receivedInitialQuota = config.getBoolean("received-initial-quota", false);
+		} else {
+			receivedInitialQuota = true;
+		}
+
+		long lastRefillTimestamp;
+		if (config.contains("last-refill-timestamp")) {
+			lastRefillTimestamp = Math.max(0L, config.getLong("last-refill-timestamp", System.currentTimeMillis()));
+		} else {
+			lastRefillTimestamp = System.currentTimeMillis();
+		}
 
 		UUID profileUuid;
 		try {
@@ -54,13 +73,12 @@ public class TranslationProfileManager {
 				profileUuid,
 				targetLanguage,
 				remainingQuota,
-				lastResetDate
+				receivedInitialQuota,
+				lastRefillTimestamp
 		);
 
-		if (resetQuotaIfNeeded(profile)) {
-			saveProfile(profile);
-		}
-
+		applyInitialQuotaIfNeeded(profile);
+		saveProfile(profile);
 		return profile;
 	}
 
@@ -75,7 +93,8 @@ public class TranslationProfileManager {
 		config.set("uuid", profile.getUuid().toString());
 		config.set("target-language", profile.getTargetLanguage());
 		config.set("remaining-quota", profile.getRemainingQuota());
-		config.set("last-reset-date", profile.getLastResetDate());
+		config.set("received-initial-quota", profile.hasReceivedInitialQuota());
+		config.set("last-refill-timestamp", profile.getLastRefillTimestamp());
 
 		try {
 			config.save(file);
@@ -100,41 +119,206 @@ public class TranslationProfileManager {
 		return normalized.contains(languageCode.trim().toLowerCase());
 	}
 
-	public boolean resetQuotaIfNeeded(TranslationProfile profile) {
-		if (profile == null) {
-			return false;
-		}
-
-		String currentQuotaDate = getCurrentQuotaDateString();
-		String lastResetDate = profile.getLastResetDate();
-
-		if (lastResetDate == null || !lastResetDate.equals(currentQuotaDate)) {
-			profile.setRemainingQuota(getDailyQuotaAmount());
-			profile.setLastResetDate(currentQuotaDate);
-			return true;
-		}
-
-		return false;
-	}
-
 	public String getDefaultLanguage() {
 		return plugin.getConfig().getString("translation.default-language", "en");
-	}
-
-	public int getDailyQuotaAmount() {
-		return plugin.getConfig().getInt("translation.daily-quota.amount", 200);
 	}
 
 	public List<String> getSupportedLanguages() {
 		return plugin.getConfig().getStringList("translation.supported-languages");
 	}
 
+	public String findSupportedLanguageCode(String languageCode) {
+		if (languageCode == null || languageCode.isBlank()) {
+			return null;
+		}
+
+		List<String> supportedLanguages = plugin.getConfig().getStringList("translation.supported-languages");
+		for (String language : supportedLanguages) {
+			if (language != null && language.equalsIgnoreCase(languageCode.trim())) {
+				return language;
+			}
+		}
+		return null;
+	}
+
+	public boolean applyInitialQuotaIfNeeded(TranslationProfile profile) {
+		if (profile == null) {
+			return false;
+		}
+
+		if (profile.hasReceivedInitialQuota()) {
+			return false;
+		}
+
+		if (!isQuotaSystemEnabled()) {
+			profile.setReceivedInitialQuota(true);
+			profile.setLastRefillTimestamp(System.currentTimeMillis());
+			return true;
+		}
+
+		if (!isFirstJoinEnabled()) {
+			profile.setReceivedInitialQuota(true);
+			profile.setLastRefillTimestamp(System.currentTimeMillis());
+			return true;
+		}
+
+		int initialAmount = Math.max(0, getFirstJoinAmount());
+		profile.setRemainingQuota(profile.getRemainingQuota() + initialAmount);
+		profile.setReceivedInitialQuota(true);
+
+		if (profile.getLastRefillTimestamp() <= 0L) {
+			profile.setLastRefillTimestamp(System.currentTimeMillis());
+		}
+
+		return true;
+	}
+
+	public boolean refillQuotaIfNeeded(Player player) {
+		if (player == null) {
+			return false;
+		}
+
+		TranslationProfile profile = loadOrCreateProfile(player.getUniqueId());
+		boolean changed = refillQuotaIfNeeded(player, profile);
+
+		if (changed) {
+			saveProfile(profile);
+		}
+
+		return changed;
+	}
+
+	public boolean refillQuotaIfNeeded(Player player, TranslationProfile profile) {
+		if (player == null || profile == null) {
+			return false;
+		}
+
+		if (!isQuotaSystemEnabled()) {
+			return false;
+		}
+
+		QuotaGroup matchedGroup = getHighestPriorityGroup(player);
+		if (matchedGroup == null) {
+			return false;
+		}
+
+		int maxQuota = Math.max(0, matchedGroup.getMaxQuota());
+		int currentQuota = Math.max(0, profile.getRemainingQuota());
+
+		if (currentQuota >= maxQuota) {
+			if (profile.getLastRefillTimestamp() <= 0L) {
+				profile.setLastRefillTimestamp(System.currentTimeMillis());
+				return true;
+			}
+			return false;
+		}
+
+		long now = System.currentTimeMillis();
+		long lastRefill = profile.getLastRefillTimestamp();
+
+		if (lastRefill <= 0L) {
+			profile.setLastRefillTimestamp(now);
+			return true;
+		}
+
+		long intervalMillis = Math.max(1L, matchedGroup.getRefillIntervalSeconds()) * 1000L;
+		long elapsed = now - lastRefill;
+
+		if (elapsed < intervalMillis) {
+			return false;
+		}
+
+		long cycles = elapsed / intervalMillis;
+		if (cycles <= 0L) {
+			return false;
+		}
+
+		long totalToAddLong = cycles * (long) Math.max(0, matchedGroup.getRefillAmount());
+		int totalToAdd;
+		if (totalToAddLong > Integer.MAX_VALUE) {
+			totalToAdd = Integer.MAX_VALUE;
+		} else {
+			totalToAdd = (int) totalToAddLong;
+		}
+
+		int newQuota = Math.min(maxQuota, currentQuota + totalToAdd);
+		if (newQuota == currentQuota) {
+			profile.setLastRefillTimestamp(lastRefill + (cycles * intervalMillis));
+			return true;
+		}
+
+		profile.setRemainingQuota(newQuota);
+		profile.setLastRefillTimestamp(lastRefill + (cycles * intervalMillis));
+		return true;
+	}
+
+	public QuotaGroup getHighestPriorityGroup(Player player) {
+		if (player == null) {
+			return null;
+		}
+
+		ConfigurationSection groupsSection = plugin.getConfig().getConfigurationSection("translation.quota.groups");
+		if (groupsSection == null) {
+			return null;
+		}
+
+		return groupsSection.getKeys(false).stream()
+				.map(key -> readQuotaGroup(groupsSection, key))
+				.filter(group -> group != null && group.getPermission() != null && !group.getPermission().isBlank())
+				.filter(group -> player.hasPermission(group.getPermission()))
+				.max(Comparator.comparingInt(QuotaGroup::getPriority))
+				.orElse(null);
+	}
+
+	public int getCurrentMaxQuota(Player player) {
+		QuotaGroup group = getHighestPriorityGroup(player);
+		if (group == null) {
+			return 0;
+		}
+		return Math.max(0, group.getMaxQuota());
+	}
+
+	public boolean addQuota(UUID uuid, int amount) {
+		if (uuid == null || amount < 0) {
+			return false;
+		}
+
+		TranslationProfile profile = loadOrCreateProfile(uuid);
+		profile.setRemainingQuota(profile.getRemainingQuota() + amount);
+		saveProfile(profile);
+		return true;
+	}
+
+	public boolean reduceQuota(UUID uuid, int amount) {
+		if (uuid == null || amount < 0) {
+			return false;
+		}
+
+		TranslationProfile profile = loadOrCreateProfile(uuid);
+		profile.setRemainingQuota(Math.max(0, profile.getRemainingQuota() - amount));
+		saveProfile(profile);
+		return true;
+	}
+
+	public boolean setQuota(UUID uuid, int amount) {
+		if (uuid == null || amount < 0) {
+			return false;
+		}
+
+		TranslationProfile profile = loadOrCreateProfile(uuid);
+		profile.setRemainingQuota(amount);
+		saveProfile(profile);
+		return true;
+	}
+
 	private TranslationProfile createDefaultProfile(UUID uuid) {
+		long now = System.currentTimeMillis();
 		return new TranslationProfile(
 				uuid,
 				getDefaultLanguage(),
-				getDailyQuotaAmount(),
-				getCurrentQuotaDateString()
+				0,
+				false,
+				now
 		);
 	}
 
@@ -148,51 +332,83 @@ public class TranslationProfileManager {
 		}
 	}
 
-	private String getCurrentQuotaDateString() {
-		ZoneId zoneId = getQuotaZoneId();
-		LocalTime resetTime = getQuotaResetTime();
-		ZonedDateTime now = ZonedDateTime.now(zoneId);
-
-		LocalDate quotaDate = now.toLocalDate();
-		if (now.toLocalTime().isBefore(resetTime)) {
-			quotaDate = quotaDate.minusDays(1);
-		}
-
-		return quotaDate.toString();
+	private boolean isQuotaSystemEnabled() {
+		return plugin.getConfig().getBoolean("translation.quota.enabled", true);
 	}
 
-	private ZoneId getQuotaZoneId() {
-		String timezone = plugin.getConfig().getString("translation.daily-quota.timezone", "UTC");
-
-		try {
-			return ZoneId.of(timezone);
-		} catch (Exception e) {
-			plugin.getLogger().warning("Invalid translation.daily-quota.timezone: " + timezone + ", falling back to UTC.");
-			return ZoneId.of("UTC");
-		}
+	private boolean isFirstJoinEnabled() {
+		return plugin.getConfig().getBoolean("translation.quota.first-join.enabled", true);
 	}
 
-	private LocalTime getQuotaResetTime() {
-		String resetTimeText = plugin.getConfig().getString("translation.daily-quota.reset-time", "00:00");
-
-		try {
-			return LocalTime.parse(resetTimeText);
-		} catch (Exception e) {
-			plugin.getLogger().warning("Invalid translation.daily-quota.reset-time: " + resetTimeText + ", falling back to 00:00.");
-			return LocalTime.MIDNIGHT;
-		}
+	private int getFirstJoinAmount() {
+		return Math.max(0, plugin.getConfig().getInt("translation.quota.first-join.amount", 20));
 	}
 
-	public String findSupportedLanguageCode(String languageCode) {
-		if (languageCode == null || languageCode.isBlank()) {
+	private QuotaGroup readQuotaGroup(ConfigurationSection groupsSection, String key) {
+		if (groupsSection == null || key == null || key.isBlank()) {
 			return null;
 		}
-		List<String> supportedLanguages = plugin.getConfig().getStringList("translation.supported-languages");
-		for (String language : supportedLanguages) {
-			if (language != null && language.equalsIgnoreCase(languageCode.trim())) {
-				return language;
-			}
+
+		ConfigurationSection section = groupsSection.getConfigurationSection(key);
+		if (section == null) {
+			return null;
 		}
-		return null;
+
+		String permission = section.getString("permission", "");
+		int priority = section.getInt("priority", 0);
+		int refillAmount = Math.max(0, section.getInt("refill-amount", 0));
+		int refillIntervalSeconds = Math.max(1, section.getInt("refill-interval-seconds", 1800));
+		int maxQuota = Math.max(0, section.getInt("max-quota", 0));
+
+		return new QuotaGroup(
+				key,
+				permission,
+				priority,
+				refillAmount,
+				refillIntervalSeconds,
+				maxQuota
+		);
+	}
+
+	public static class QuotaGroup {
+		private final String key;
+		private final String permission;
+		private final int priority;
+		private final int refillAmount;
+		private final int refillIntervalSeconds;
+		private final int maxQuota;
+
+		public QuotaGroup(String key, String permission, int priority, int refillAmount, int refillIntervalSeconds, int maxQuota) {
+			this.key = key;
+			this.permission = permission;
+			this.priority = priority;
+			this.refillAmount = refillAmount;
+			this.refillIntervalSeconds = refillIntervalSeconds;
+			this.maxQuota = maxQuota;
+		}
+
+		public String getKey() {
+			return key;
+		}
+
+		public String getPermission() {
+			return permission;
+		}
+
+		public int getPriority() {
+			return priority;
+		}
+
+		public int getRefillAmount() {
+			return refillAmount;
+		}
+
+		public int getRefillIntervalSeconds() {
+			return refillIntervalSeconds;
+		}
+
+		public int getMaxQuota() {
+			return maxQuota;
+		}
 	}
 }

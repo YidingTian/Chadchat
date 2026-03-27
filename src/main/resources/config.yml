@@ -174,19 +174,34 @@ translation:
   # Maximum source text length allowed for a single translation request.
   max-length: 200
 
-  daily-quota:
-    # Enable daily translation quota per player.
+  quota:
+    # Master switch for translation quota.
     enabled: true
-
-    # Maximum number of successful translation API calls per player per day.
-    # Cached results should normally not consume quota.
-    amount: 200
-
-    # Daily reset time in HH:mm format.
-    reset-time: "00:00"
-
-    # Time zone used for daily reset.
-    timezone: "UTC"
+    first-join:
+      # Whether players receive an initial translation quota when their profile is first created.
+      enabled: true
+      # Initial quota granted one time only.
+      amount: 20
+    groups:
+      default:
+        # Permission node used to match this quota group.
+        permission: "chadchat.quota.group.default"
+        priority: 1
+        refill-amount: 1
+        refill-interval-seconds: 1800
+        max-quota: 20
+      vip:
+        permission: "chadchat.quota.group.vip"
+        priority: 10
+        refill-amount: 3
+        refill-interval-seconds: 1800
+        max-quota: 60
+      premium:
+        permission: "chadchat.quota.group.premium"
+        priority: 20
+        refill-amount: 5
+        refill-interval-seconds: 900
+        max-quota: 120
 
   cache:
     # Cache translated results to reduce repeated API calls.

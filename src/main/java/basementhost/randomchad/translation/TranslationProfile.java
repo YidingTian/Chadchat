@@ -7,13 +7,15 @@ public class TranslationProfile {
 	private final UUID uuid;
 	private String targetLanguage;
 	private int remainingQuota;
-	private String lastResetDate;
+	private boolean receivedInitialQuota;
+	private long lastRefillTimestamp;
 
-	public TranslationProfile(UUID uuid, String targetLanguage, int remainingQuota, String lastResetDate) {
+	public TranslationProfile(UUID uuid, String targetLanguage, int remainingQuota, boolean receivedInitialQuota, long lastRefillTimestamp) {
 		this.uuid = uuid;
 		this.targetLanguage = targetLanguage;
 		this.remainingQuota = remainingQuota;
-		this.lastResetDate = lastResetDate;
+		this.receivedInitialQuota = receivedInitialQuota;
+		this.lastRefillTimestamp = lastRefillTimestamp;
 	}
 
 	public UUID getUuid() {
@@ -33,14 +35,22 @@ public class TranslationProfile {
 	}
 
 	public void setRemainingQuota(int remainingQuota) {
-		this.remainingQuota = remainingQuota;
+		this.remainingQuota = Math.max(0, remainingQuota);
 	}
 
-	public String getLastResetDate() {
-		return lastResetDate;
+	public boolean hasReceivedInitialQuota() {
+		return receivedInitialQuota;
 	}
 
-	public void setLastResetDate(String lastResetDate) {
-		this.lastResetDate = lastResetDate;
+	public void setReceivedInitialQuota(boolean receivedInitialQuota) {
+		this.receivedInitialQuota = receivedInitialQuota;
+	}
+
+	public long getLastRefillTimestamp() {
+		return lastRefillTimestamp;
+	}
+
+	public void setLastRefillTimestamp(long lastRefillTimestamp) {
+		this.lastRefillTimestamp = Math.max(0L, lastRefillTimestamp);
 	}
 }
