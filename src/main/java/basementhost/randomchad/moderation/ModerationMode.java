@@ -1,4 +1,4 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
 public enum ModerationMode {
 	LOCAL_ONLY,

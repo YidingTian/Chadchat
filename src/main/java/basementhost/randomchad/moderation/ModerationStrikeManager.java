@@ -1,4 +1,4 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
 import java.util.HashMap;
 import java.util.Map;

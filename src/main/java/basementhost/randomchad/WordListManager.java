@@ -1,5 +1,7 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.moderation.ModerationCategory;
+import basementhost.randomchad.moderation.TextNormalizer;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 

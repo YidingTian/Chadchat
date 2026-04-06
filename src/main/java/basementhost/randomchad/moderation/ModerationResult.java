@@ -1,4 +1,4 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
 public class ModerationResult {
 	private final boolean flagged;

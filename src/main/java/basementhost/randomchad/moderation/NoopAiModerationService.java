@@ -1,5 +1,6 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.AiModerationService;
 import org.bukkit.entity.Player;
 
 public class NoopAiModerationService implements AiModerationService {

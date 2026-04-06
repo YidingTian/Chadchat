@@ -1,5 +1,8 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.AiModerationDecision;
+import basementhost.randomchad.AiModerationService;
+import basementhost.randomchad.ChadchatPlugin;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;

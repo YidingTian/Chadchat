@@ -1,5 +1,6 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.moderation.LanguageManager;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;

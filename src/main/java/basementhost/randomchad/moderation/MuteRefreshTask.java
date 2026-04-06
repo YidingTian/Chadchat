@@ -1,5 +1,6 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.ChadchatPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 // Refresh Mute prefix status for each few seconds

@@ -1,4 +1,5 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
+import basementhost.randomchad.ChadchatPlugin;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;

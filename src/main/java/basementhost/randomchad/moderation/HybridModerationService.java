@@ -1,5 +1,7 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.AiModerationService;
+import basementhost.randomchad.ChadchatPlugin;
 import org.bukkit.entity.Player;
 
 import java.util.concurrent.CompletableFuture;

@@ -1,5 +1,6 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.ChadchatPlugin;
 import net.kyori.adventure.text.Component;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;

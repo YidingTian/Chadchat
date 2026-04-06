@@ -1,4 +1,4 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
 // record player messages with timestamp and length for limitation.
 public class MessageRecord {

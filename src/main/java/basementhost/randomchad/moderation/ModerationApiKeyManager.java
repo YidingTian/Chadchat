@@ -1,4 +1,6 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
+
+import basementhost.randomchad.ChadchatPlugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;

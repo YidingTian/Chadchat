@@ -1,5 +1,7 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 
+import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.WordEntry;
 import org.bukkit.entity.Player;
 
 import java.util.Set;

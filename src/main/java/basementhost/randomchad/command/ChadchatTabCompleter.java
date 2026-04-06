@@ -1,5 +1,6 @@
-package basementhost.randomchad;
+package basementhost.randomchad.command;
 
+import basementhost.randomchad.ChadchatPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;

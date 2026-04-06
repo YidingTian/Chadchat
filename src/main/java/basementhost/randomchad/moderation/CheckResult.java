@@ -1,4 +1,4 @@
-package basementhost.randomchad;
+package basementhost.randomchad.moderation;
 // checking if message is command
 public class CheckResult {
 	private final boolean allowed;

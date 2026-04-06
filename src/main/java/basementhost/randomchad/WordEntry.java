@@ -1,5 +1,7 @@
 package basementhost.randomchad;
 
+import basementhost.randomchad.moderation.ModerationCategory;
+
 import java.util.Objects;
 
 public class WordEntry {

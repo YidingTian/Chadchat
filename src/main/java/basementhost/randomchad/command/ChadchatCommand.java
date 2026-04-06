@@ -1,5 +1,8 @@
-package basementhost.randomchad;
+package basementhost.randomchad.command;
 
+import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.moderation.LanguageManager;
+import basementhost.randomchad.TimeUtil;
 import basementhost.randomchad.translation.TranslatableMessage;
 import basementhost.randomchad.translation.TranslationProfile;
 import basementhost.randomchad.translation.TranslationProfileManager;
