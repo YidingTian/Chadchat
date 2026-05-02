@@ -95,7 +95,7 @@ translation-language-names:
   hi: "Hindi"
   ar: "Arabisch"
   ko: "Koreanisch"
-
+  nl: "Dutch"
 ignore:
   player-only: "Nur Spieler können diesen Befehl verwenden."
   usage-ignore: "Verwendung: /chadchat ignore <spieler>"

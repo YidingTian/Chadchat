@@ -6,6 +6,7 @@ import basementhost.randomchad.listener.ChatListener;
 import basementhost.randomchad.listener.CommandListener;
 import basementhost.randomchad.listener.PlayerJoinListener;
 import basementhost.randomchad.moderation.*;
+import basementhost.randomchad.stream.StreamModeManager;
 import basementhost.randomchad.translation.TranslationApiKeyManager;
 import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.translation.TranslationCacheManager;
@@ -45,6 +46,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private TranslationApiKeyManager translationApiKeyManager;
 	private ModerationApiKeyManager moderationApiKeyManager;
 	private IgnoreManager ignoreManager;
+	private StreamModeManager streamModeManager;
 
 	@Override
 	public void onEnable() {
@@ -69,6 +71,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		whitelistManager.load();
 		ignoreManager = new IgnoreManager(this);
 		ignoreManager.load();
+		streamModeManager = new StreamModeManager();
 
 		initializeTranslationComponents();
 		initializeModerationComponents();
@@ -271,6 +274,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public String getChatFormat() {
 		return getConfig().getString("chat.format", "{translate_button} {player_name}: {message}");
+	}
+
+	public StreamModeManager getStreamModeManager() {
+		return streamModeManager;
 	}
 
 	public boolean isDebugEnabled() {

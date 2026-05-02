@@ -20,7 +20,7 @@
 # Example:
 #   en
 #   zh-CN
-language: en
+language: en_us
 
 # =========================================================
 # Debug options
@@ -170,6 +170,7 @@ translation:
     - hi
     - ar
     - ko
+    - nl
 
   # Maximum source text length allowed for a single translation request.
   max-length: 200

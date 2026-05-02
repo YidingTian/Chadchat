@@ -95,6 +95,7 @@ translation-language-names:
   hi: "Hindi"
   ar: "Arabic"
   ko: "Korean"
+  nl: "Dutch"
 
 ignore:
   player-only: "Only players can use this command."
@@ -112,3 +113,9 @@ ignore:
   list-header: "Ignored players ({count}):"
   list-entry: "- {player}"
   blocked-sender-message: "Your message could not be delivered because that player is ignoring you."
+
+stream:
+  player-only: "Only players can use this command."
+  no-permission: "You do not have permission to use this command."
+  enabled: "Stream mode enabled. You will now hide chat from other players."
+  disabled: "Stream mode disabled. You can now see chat from other players again."

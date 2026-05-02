@@ -1,8 +1,8 @@
 package basementhost.randomchad.command;
 
 import basementhost.randomchad.ChadchatPlugin;
-import basementhost.randomchad.moderation.LanguageManager;
 import basementhost.randomchad.TimeUtil;
+import basementhost.randomchad.moderation.LanguageManager;
 import basementhost.randomchad.translation.TranslatableMessage;
 import basementhost.randomchad.translation.TranslationProfile;
 import basementhost.randomchad.translation.TranslationProfileManager;
@@ -46,6 +46,10 @@ public class ChadchatCommand implements CommandExecutor {
 
 		if (args[0].equalsIgnoreCase("quota")) {
 			return handleQuotaAdminCommand(sender, args, lang);
+		}
+
+		if (args[0].equalsIgnoreCase("stream")) {
+			return handleStreamCommand(sender, lang);
 		}
 
 		if (isIgnoreSubcommand(args[0])) {
@@ -297,6 +301,44 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		sender.sendMessage(Component.text(lang.getMessage("command.unknown-subcommand")));
+		return true;
+	}
+
+	private boolean handleStreamCommand(CommandSender sender, LanguageManager lang) {
+		if (!(sender instanceof Player player)) {
+			String message = lang.getMessage("stream.player-only");
+			if (message == null || message.isBlank() || message.equals("stream.player-only")) {
+				message = "Only players can use this command.";
+			}
+			sender.sendMessage(Component.text(message));
+			return true;
+		}
+
+		if (!player.hasPermission("chadchat.stream")) {
+			String message = lang.getMessage("stream.no-permission");
+			if (message == null || message.isBlank() || message.equals("stream.no-permission")) {
+				message = lang.getMessage("command.no-permission");
+			}
+			player.sendMessage(Component.text(message));
+			return true;
+		}
+
+		boolean enabled = plugin.getStreamModeManager().toggle(player.getUniqueId());
+
+		if (enabled) {
+			String message = lang.getMessage("stream.enabled");
+			if (message == null || message.isBlank() || message.equals("stream.enabled")) {
+				message = "Stream mode enabled. You will now hide chat from other players.";
+			}
+			player.sendMessage(Component.text(message));
+		} else {
+			String message = lang.getMessage("stream.disabled");
+			if (message == null || message.isBlank() || message.equals("stream.disabled")) {
+				message = "Stream mode disabled. You can now see chat from other players again.";
+			}
+			player.sendMessage(Component.text(message));
+		}
+
 		return true;
 	}
 

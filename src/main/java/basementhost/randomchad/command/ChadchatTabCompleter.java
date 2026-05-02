@@ -27,6 +27,12 @@ public class ChadchatTabCompleter implements TabCompleter {
 		if (args.length == 1) {
 			String input = args[0].toLowerCase();
 
+			if (sender.hasPermission("chadchat.stream")) {
+				if ("stream".startsWith(input)) {
+					completions.add("stream");
+				}
+			}
+
 			if (sender.hasPermission("chadchat.ignore")) {
 				if ("ignore".startsWith(input)) {
 					completions.add("ignore");
@@ -94,7 +100,7 @@ public class ChadchatTabCompleter implements TabCompleter {
 			return completions;
 		}
 
-		if (args[0].equalsIgnoreCase("ignorelist")) {
+		if (args[0].equalsIgnoreCase("ignorelist") || args[0].equalsIgnoreCase("stream")) {
 			return completions;
 		}
 

@@ -15,14 +15,14 @@ public class LanguageManager {
 		if (!langFolder.exists()) {
 			langFolder.mkdirs();
 		}
-		saveLangFileIfNotExists("zh-CN.yml");
-		saveLangFileIfNotExists("en.yml");
-		String language = plugin.getConfig().getString("language", "en");
+		saveLangFileIfNotExists("zh_cn.yml");
+		saveLangFileIfNotExists("en_us.yml");
+		String language = plugin.getConfig().getString("language", "en_us");
 		String fileName = language + ".yml";
 		File langFile = new File(langFolder, fileName);
 		if (!langFile.exists()) {
-			plugin.getLogger().warning("语言文件 " + fileName + " 不存在，已回退到 en.yml");
-			langFile = new File(langFolder, "en.yml");
+			plugin.getLogger().warning("语言文件 " + fileName + " 不存在，已回退到 en_us.yml");
+			langFile = new File(langFolder, "en_us.yml");
 		}
 		languageConfig = YamlConfiguration.loadConfiguration(langFile);
 	}

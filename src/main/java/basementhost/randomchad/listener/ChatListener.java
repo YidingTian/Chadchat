@@ -233,6 +233,10 @@ public class ChatListener implements Listener {
 		Component normalChatLine = buildChatLine(sender, message, translateButton);
 
 		for (Player viewer : Bukkit.getOnlinePlayers()) {
+			if (shouldHideByStreamMode(sender, viewer)) {
+				continue;
+			}
+
 			if (shouldHideOriginalMessageForViewer(sender, viewer)) {
 				Component replacement = buildBlockedPlaceholderForViewer(sender, viewer);
 				if (replacement != null) {
@@ -245,6 +249,18 @@ public class ChatListener implements Listener {
 		}
 
 		Bukkit.getConsoleSender().sendMessage(normalChatLine);
+	}
+
+	private boolean shouldHideByStreamMode(Player sender, Player viewer) {
+		if (sender == null || viewer == null) {
+			return false;
+		}
+
+		if (sender.getUniqueId().equals(viewer.getUniqueId())) {
+			return false;
+		}
+
+		return plugin.getStreamModeManager().isEnabled(viewer.getUniqueId());
 	}
 
 	private boolean shouldHideOriginalMessageForViewer(Player sender, Player viewer) {
