@@ -237,7 +237,7 @@ translation:
       - "YOUR_TRANSLATION_API_KEY_2"
 
     # Model name used for translation.
-    model: "gpt-5-nano"
+    model: "deepseek-v4-flash"
 
     key-selection:
       # Supported values:
@@ -387,7 +387,7 @@ ai-moderation:
       - "YOUR_MODERATION_API_KEY_2"
 
     # Model name used for moderation / classification.
-    model: "gpt-5-nano"
+    model: "deepseek-v4-flash"
 
     key-selection:
       # Supported values:

@@ -126,6 +126,11 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 		try {
 			String requestBody = buildRequestBody(text, targetLanguage, model);
+
+			if (plugin.isDebugSectionEnabled("translation-request")) {
+				plugin.getLogger().info("Translation request body: " + requestBody);
+			}
+
 			String responseText = sendPostRequest(endpoint, apiKey, requestBody, timeoutMillis);
 			String rawAssistantContent = extractAssistantContent(responseText);
 			String translatedText = sanitizeAssistantOutput(rawAssistantContent);
@@ -147,12 +152,6 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			}
 
 			if (isUntranslatableResponse(translatedText)) {
-				if (plugin.isDebugSectionEnabled("translation-response")) {
-					plugin.getLogger().warning(
-							"[Chadchat] Translation marked as untranslatable by assistant response: " + translatedText
-					);
-				}
-
 				return TranslationResult.failure(
 						text,
 						targetLanguage,
@@ -227,33 +226,13 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 	private String buildRequestBody(String text, String targetLanguage, String model) {
 		String systemPrompt = """
-				You are a translation engine for a Minecraft server chat plugin.
-				Translate the user's message into the requested target language.
+				You are a Minecraft chat translator.
+				Translate the user's text into the target language.
+				Output only the translated text.
+				If the text contains profanity, slurs, abusive insults, hate speech, or unsafe sexual content, output exactly:
+				""" + UNTRANSLATABLE_SENTINEL;
 
-				Rules:
-				- Output ONLY the translated text
-				- Do not explain anything
-				- Do not add quotes
-				- Do not add markdown
-				- Do not add code blocks
-				- Preserve the original meaning and tone as naturally as possible
-				- Keep player slang or game-related wording natural when possible
-				- If the source text contains profanity, slurs, abusive insults, explicit sexual abuse, hate speech, or other unsafe content that you should not translate, output EXACTLY this string and nothing else:
-				""" + UNTRANSLATABLE_SENTINEL + """
-
-				Important:
-				- If you refuse, you must still output ONLY the exact sentinel above
-				- Do not output apologies
-				- Do not output explanations
-				- Do not output warnings
-				- Never say things like "I can't help with that"
-				- Never say things like "I cannot translate that"
-				""";
-
-		String userPrompt = """
-				Target language: %s
-				Text: %s
-				""".formatted(targetLanguage, text);
+		String userPrompt = "Translate to " + targetLanguage + ": " + text;
 
 		JsonObject requestBody = new JsonObject();
 		requestBody.addProperty("model", model);
@@ -263,6 +242,8 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		if (includeTemperature) {
 			requestBody.addProperty("temperature", temperature);
 		}
+
+		requestBody.addProperty("max_tokens", 600);
 
 		JsonArray messages = new JsonArray();
 
@@ -288,7 +269,10 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 		String result = text.trim();
 
-		if ((result.startsWith("\"") && result.endsWith("\"")) || (result.startsWith("“") && result.endsWith("”"))) {
+		if ((result.startsWith("\"") && result.endsWith("\""))
+				|| (result.startsWith("“") && result.endsWith("”"))
+				|| (result.startsWith("'") && result.endsWith("'"))
+				|| (result.startsWith("‘") && result.endsWith("’"))) {
 			if (result.length() >= 2) {
 				result = result.substring(1, result.length() - 1).trim();
 			}
@@ -307,7 +291,6 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		}
 
 		String normalized = normalizeForDetection(text);
-
 		return matchesKnownRefusalPattern(normalized);
 	}
 
@@ -319,7 +302,9 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		String normalized = text.trim();
 		return normalized.equals(UNTRANSLATABLE_SENTINEL)
 				|| normalized.equals("\"" + UNTRANSLATABLE_SENTINEL + "\"")
-				|| normalized.equals("“" + UNTRANSLATABLE_SENTINEL + "”");
+				|| normalized.equals("“" + UNTRANSLATABLE_SENTINEL + "”")
+				|| normalized.equals("'" + UNTRANSLATABLE_SENTINEL + "'")
+				|| normalized.equals("‘" + UNTRANSLATABLE_SENTINEL + "’");
 	}
 
 	private String normalizeForDetection(String text) {
