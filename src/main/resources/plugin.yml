@@ -1,5 +1,5 @@
 name: Chadchat
-version: 0.8.0
+version: 0.8.1
 main: basementhost.randomchad.ChadchatPlugin
 api-version: '1.21'
 description: Chat moderation, mute, ignore/block, history, whitelist, and translation plugin with rate limiting, quota management, and AI/local filtering

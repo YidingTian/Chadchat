@@ -15,6 +15,7 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 public class OpenAiCompatibleTranslationService implements TranslationService {
@@ -126,7 +127,14 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		try {
 			String requestBody = buildRequestBody(text, targetLanguage, model);
 			String responseText = sendPostRequest(endpoint, apiKey, requestBody, timeoutMillis);
-			String translatedText = extractAssistantContent(responseText).trim();
+			String rawAssistantContent = extractAssistantContent(responseText);
+			String translatedText = sanitizeAssistantOutput(rawAssistantContent);
+
+			if (plugin.isDebugSectionEnabled("translation-response")) {
+				plugin.getLogger().info("Translation response: " + responseText);
+				plugin.getLogger().info("Translation assistant content: " + rawAssistantContent);
+				plugin.getLogger().info("Translation sanitized content: " + translatedText);
+			}
 
 			if (translatedText.isEmpty()) {
 				return TranslationResult.failure(
@@ -138,11 +146,13 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				);
 			}
 
-			if (plugin.isDebugSectionEnabled("translation-response")) {
-				plugin.getLogger().info("Translation response: " + responseText);
-			}
+			if (isUntranslatableResponse(translatedText)) {
+				if (plugin.isDebugSectionEnabled("translation-response")) {
+					plugin.getLogger().warning(
+							"[Chadchat] Translation marked as untranslatable by assistant response: " + translatedText
+					);
+				}
 
-			if (isUntranslatableSentinel(translatedText)) {
 				return TranslationResult.failure(
 						text,
 						targetLanguage,
@@ -229,7 +239,16 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				- Preserve the original meaning and tone as naturally as possible
 				- Keep player slang or game-related wording natural when possible
 				- If the source text contains profanity, slurs, abusive insults, explicit sexual abuse, hate speech, or other unsafe content that you should not translate, output EXACTLY this string and nothing else:
-				""" + UNTRANSLATABLE_SENTINEL;
+				""" + UNTRANSLATABLE_SENTINEL + """
+
+				Important:
+				- If you refuse, you must still output ONLY the exact sentinel above
+				- Do not output apologies
+				- Do not output explanations
+				- Do not output warnings
+				- Never say things like "I can't help with that"
+				- Never say things like "I cannot translate that"
+				""";
 
 		String userPrompt = """
 				Target language: %s
@@ -262,11 +281,89 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		return requestBody.toString();
 	}
 
+	private String sanitizeAssistantOutput(String text) {
+		if (text == null) {
+			return "";
+		}
+
+		String result = text.trim();
+
+		if ((result.startsWith("\"") && result.endsWith("\"")) || (result.startsWith("“") && result.endsWith("”"))) {
+			if (result.length() >= 2) {
+				result = result.substring(1, result.length() - 1).trim();
+			}
+		}
+
+		return result;
+	}
+
+	private boolean isUntranslatableResponse(String text) {
+		if (text == null || text.isBlank()) {
+			return false;
+		}
+
+		if (isUntranslatableSentinel(text)) {
+			return true;
+		}
+
+		String normalized = normalizeForDetection(text);
+
+		return matchesKnownRefusalPattern(normalized);
+	}
+
 	private boolean isUntranslatableSentinel(String text) {
 		if (text == null) {
 			return false;
 		}
-		return text.trim().equals(UNTRANSLATABLE_SENTINEL);
+
+		String normalized = text.trim();
+		return normalized.equals(UNTRANSLATABLE_SENTINEL)
+				|| normalized.equals("\"" + UNTRANSLATABLE_SENTINEL + "\"")
+				|| normalized.equals("“" + UNTRANSLATABLE_SENTINEL + "”");
+	}
+
+	private String normalizeForDetection(String text) {
+		String normalized = text.trim().toLowerCase(Locale.ROOT);
+
+		normalized = normalized.replace('’', '\'');
+		normalized = normalized.replace('‘', '\'');
+		normalized = normalized.replace('“', '"');
+		normalized = normalized.replace('”', '"');
+
+		return normalized;
+	}
+
+	private boolean matchesKnownRefusalPattern(String normalized) {
+		if (normalized == null || normalized.isBlank()) {
+			return false;
+		}
+
+		return normalized.equals("i can't help with that")
+				|| normalized.equals("i cant help with that")
+				|| normalized.equals("i cannot help with that")
+				|| normalized.equals("i can't translate that")
+				|| normalized.equals("i cant translate that")
+				|| normalized.equals("i cannot translate that")
+				|| normalized.equals("i'm sorry, but i can't help with that")
+				|| normalized.equals("i am sorry, but i can't help with that")
+				|| normalized.equals("i am sorry, but i cannot help with that")
+				|| normalized.equals("sorry, i can't help with that")
+				|| normalized.equals("sorry, i cannot help with that")
+				|| normalized.equals("i'm sorry, but i can't translate that")
+				|| normalized.equals("i am sorry, but i can't translate that")
+				|| normalized.equals("i am sorry, but i cannot translate that")
+				|| normalized.equals("sorry, i can't translate that")
+				|| normalized.equals("sorry, i cannot translate that")
+				|| normalized.contains("i can't assist with that")
+				|| normalized.contains("i cannot assist with that")
+				|| normalized.contains("cannot assist with translating")
+				|| normalized.contains("can't assist with translating")
+				|| normalized.contains("cannot translate this content")
+				|| normalized.contains("can't translate this content")
+				|| normalized.contains("unable to translate this content")
+				|| normalized.contains("refuse to translate")
+				|| normalized.contains("cannot provide a translation")
+				|| normalized.contains("can't provide a translation");
 	}
 
 	private String sendPostRequest(String endpoint, String apiKey, String body, int timeoutMillis) throws Exception {
