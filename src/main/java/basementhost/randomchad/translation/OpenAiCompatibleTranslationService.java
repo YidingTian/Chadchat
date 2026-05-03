@@ -19,6 +19,8 @@ import java.util.Set;
 
 public class OpenAiCompatibleTranslationService implements TranslationService {
 
+	public static final String UNTRANSLATABLE_SENTINEL = "__CHADCHAT_UNTRANSLATABLE_DO_NOT_TRANSLATE__";
+
 	private final ChadchatPlugin plugin;
 
 	public OpenAiCompatibleTranslationService(ChadchatPlugin plugin) {
@@ -140,6 +142,16 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				plugin.getLogger().info("Translation response: " + responseText);
 			}
 
+			if (isUntranslatableSentinel(translatedText)) {
+				return TranslationResult.failure(
+						text,
+						targetLanguage,
+						"UNTRANSLATABLE_CONTENT",
+						false,
+						200
+				);
+			}
+
 			return TranslationResult.success(text, translatedText, targetLanguage);
 		} catch (HttpRequestException e) {
 			if (plugin.isDebugSectionEnabled("translation-response")) {
@@ -207,6 +219,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		String systemPrompt = """
 				You are a translation engine for a Minecraft server chat plugin.
 				Translate the user's message into the requested target language.
+
 				Rules:
 				- Output ONLY the translated text
 				- Do not explain anything
@@ -215,7 +228,8 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				- Do not add code blocks
 				- Preserve the original meaning and tone as naturally as possible
 				- Keep player slang or game-related wording natural when possible
-				""";
+				- If the source text contains profanity, slurs, abusive insults, explicit sexual abuse, hate speech, or other unsafe content that you should not translate, output EXACTLY this string and nothing else:
+				""" + UNTRANSLATABLE_SENTINEL;
 
 		String userPrompt = """
 				Target language: %s
@@ -246,6 +260,13 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		requestBody.add("messages", messages);
 
 		return requestBody.toString();
+	}
+
+	private boolean isUntranslatableSentinel(String text) {
+		if (text == null) {
+			return false;
+		}
+		return text.trim().equals(UNTRANSLATABLE_SENTINEL);
 	}
 
 	private String sendPostRequest(String endpoint, String apiKey, String body, int timeoutMillis) throws Exception {

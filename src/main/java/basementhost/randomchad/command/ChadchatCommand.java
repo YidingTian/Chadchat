@@ -644,6 +644,18 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		if (plugin.getUntranslatableMessageRegistry().isUntranslatable(messageId)) {
+			String reason = plugin.getUntranslatableMessageRegistry().getReason(messageId);
+			String displayReason = (reason == null || reason.isBlank()) ? "untranslatable" : reason;
+
+			player.sendMessage(Component.text(
+					lang.getMessage("translation.untranslatable", Map.of(
+							"{reason}", displayReason
+					))
+			));
+			return true;
+		}
+
 		String cachedTranslation = plugin.getTranslationCacheManager().getCachedTranslation(messageId, targetLanguage);
 		if (cachedTranslation != null) {
 			player.sendMessage(Component.text(
@@ -668,6 +680,16 @@ public class ChadchatCommand implements CommandExecutor {
 				}
 
 				if (!result.isSuccess()) {
+					if ("UNTRANSLATABLE_CONTENT".equalsIgnoreCase(result.getErrorMessage())) {
+						plugin.getUntranslatableMessageRegistry().markUntranslatable(messageId, "unsafe-content");
+						onlinePlayer.sendMessage(Component.text(
+								lang.getMessage("translation.untranslatable", Map.of(
+										"{reason}", "unsafe-content"
+								))
+						));
+						return;
+					}
+
 					onlinePlayer.sendMessage(Component.text(
 							lang.getMessage("translation.failed", Map.of(
 									"{reason}", result.getErrorMessage()

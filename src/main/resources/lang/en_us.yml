@@ -82,6 +82,7 @@ translation:
   quota-admin-reduce-success: "Reduced {amount} translation quota from {player}. New balance: {balance}"
   quota-admin-set-success: "Set {player}'s translation quota to {balance}."
   quota-admin-check: "{player}'s translation quota: {balance}"
+  untranslatable: "This message contains untranslatable content ({reason})."
 
 translation-language-names:
   en: "English"

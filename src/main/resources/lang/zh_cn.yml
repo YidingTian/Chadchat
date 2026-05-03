@@ -82,7 +82,8 @@ translation:
   quota-admin-reduce-success: "已为玩家 {player} 扣除 {amount} 点翻译额度。当前余额：{balance}"
   quota-admin-set-success: "已将玩家 {player} 的翻译额度设置为 {balance}。"
   quota-admin-check: "玩家 {player} 的翻译额度为：{balance}"
-
+  untranslatable: "这条消息包含不可翻译内容，无法进行翻译（{reason}）。"
+  
 translation-language-names:
   en: "英语"
   fr: "法语"

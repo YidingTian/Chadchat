@@ -7,12 +7,13 @@ import basementhost.randomchad.listener.CommandListener;
 import basementhost.randomchad.listener.PlayerJoinListener;
 import basementhost.randomchad.moderation.*;
 import basementhost.randomchad.stream.StreamModeManager;
-import basementhost.randomchad.translation.TranslationApiKeyManager;
 import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
+import basementhost.randomchad.translation.TranslationApiKeyManager;
 import basementhost.randomchad.translation.TranslationCacheManager;
 import basementhost.randomchad.translation.TranslationMessageRegistry;
 import basementhost.randomchad.translation.TranslationProfileManager;
 import basementhost.randomchad.translation.TranslationService;
+import basementhost.randomchad.translation.UntranslatableMessageRegistry;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -44,6 +45,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private TranslationService translationService;
 	private TranslationCacheManager translationCacheManager;
 	private TranslationApiKeyManager translationApiKeyManager;
+	private UntranslatableMessageRegistry untranslatableMessageRegistry;
 	private ModerationApiKeyManager moderationApiKeyManager;
 	private IgnoreManager ignoreManager;
 	private StreamModeManager streamModeManager;
@@ -103,6 +105,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 		if (ignoreManager != null) {
 			ignoreManager.save();
 		}
+		if (untranslatableMessageRegistry != null) {
+			untranslatableMessageRegistry.clear();
+		}
 		if (muteRefreshTask != null) {
 			muteRefreshTask.cancel();
 		}
@@ -117,6 +122,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		translationMessageRegistry = new TranslationMessageRegistry(this);
 		translationCacheManager = new TranslationCacheManager(this);
 		translationApiKeyManager = new TranslationApiKeyManager(this);
+		untranslatableMessageRegistry = new UntranslatableMessageRegistry();
 		translationService = createTranslationService();
 	}
 
@@ -254,6 +260,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	public TranslationApiKeyManager getTranslationApiKeyManager() {
 		return translationApiKeyManager;
+	}
+
+	public UntranslatableMessageRegistry getUntranslatableMessageRegistry() {
+		return untranslatableMessageRegistry;
 	}
 
 	public ModerationApiKeyManager getModerationApiKeyManager() {
