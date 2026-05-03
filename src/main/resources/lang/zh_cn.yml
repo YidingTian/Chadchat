@@ -118,3 +118,4 @@ stream:
   no-permission: "你没有权限使用这个命令。"
   enabled: "直播模式已开启，你现在将看不到其他玩家的聊天。"
   disabled: "直播模式已关闭，你现在可以再次看到其他玩家的聊天。"
+  blocked-sender-message: "<red>你的消息未能送达，因为该玩家当前处于直播模式。</red>"

@@ -1,10 +1,12 @@
 package basementhost.randomchad.listener;
 
-import basementhost.randomchad.*;
+import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.TimeUtil;
 import basementhost.randomchad.moderation.CheckResult;
 import basementhost.randomchad.moderation.HybridModerationService;
 import basementhost.randomchad.moderation.ModerationResult;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -73,14 +75,22 @@ public class CommandListener implements Listener {
 		}
 
 		if (plugin.getWhitelistManager().isCommandWhitelisted(player, commandLabel)) {
+			if (isStreamFilteredBroadcastCommand(commandLabel)) {
+				event.setCancelled(true);
+				handleStreamFilteredBroadcastCommand(player, parts, commandLabel);
+			}
 			return;
 		}
 
 		if (!commandArguments.isEmpty() && plugin.getWhitelistManager().isWhitelisted(player, commandArguments)) {
+			if (isStreamFilteredBroadcastCommand(commandLabel)) {
+				event.setCancelled(true);
+				handleStreamFilteredBroadcastCommand(player, parts, commandLabel);
+			}
 			return;
 		}
 
-		if (!continueIfNotBlockedPrivateMessage(player, parts, commandLabel, event)) {
+		if (!continueIfPrivateMessageAllowed(player, parts, commandLabel, event)) {
 			return;
 		}
 
@@ -196,6 +206,23 @@ public class CommandListener implements Listener {
 		if (moderationResult.isFlagged()) {
 			event.setCancelled(true);
 			plugin.getModerationActionHandler().applyFlaggedResult(player, fullCommand, moderationResult);
+			return;
+		}
+
+		String commandWithoutSlash = fullCommand.substring(1).trim();
+		if (commandWithoutSlash.isEmpty()) {
+			return;
+		}
+
+		String[] parts = commandWithoutSlash.split("\\s+");
+		if (parts.length == 0) {
+			return;
+		}
+
+		String commandLabel = parts[0].toLowerCase();
+		if (isStreamFilteredBroadcastCommand(commandLabel)) {
+			event.setCancelled(true);
+			handleStreamFilteredBroadcastCommand(player, parts, commandLabel);
 		}
 	}
 
@@ -215,10 +242,22 @@ public class CommandListener implements Listener {
 
 				if (isBlockedPrivateMessageCommand(commandLabel)) {
 					Player targetPlayer = extractPrivateMessageTarget(parts);
-					if (targetPlayer != null && plugin.getIgnoreManager().isIgnoring(targetPlayer.getUniqueId(), player.getUniqueId())) {
-						notifyBlockedSenderIfNeeded(player, targetPlayer);
-						return;
+					if (targetPlayer != null) {
+						if (plugin.getStreamModeManager().isEnabled(targetPlayer.getUniqueId())) {
+							notifyStreamBlockedSenderIfNeeded(player, targetPlayer);
+							return;
+						}
+
+						if (plugin.getIgnoreManager().isIgnoring(targetPlayer.getUniqueId(), player.getUniqueId())) {
+							notifyIgnoreBlockedSenderIfNeeded(player, targetPlayer);
+							return;
+						}
 					}
+				}
+
+				if (isStreamFilteredBroadcastCommand(commandLabel)) {
+					handleStreamFilteredBroadcastCommand(player, parts, commandLabel);
+					return;
 				}
 			}
 		}
@@ -228,11 +267,7 @@ public class CommandListener implements Listener {
 		Bukkit.dispatchCommand(player, fullCommand.substring(1));
 	}
 
-	private boolean continueIfNotBlockedPrivateMessage(Player sender, String[] parts, String commandLabel, PlayerCommandPreprocessEvent event) {
-		if (!plugin.getConfig().getBoolean("ignore-system.enabled", true)) {
-			return true;
-		}
-
+	private boolean continueIfPrivateMessageAllowed(Player sender, String[] parts, String commandLabel, PlayerCommandPreprocessEvent event) {
 		if (!isBlockedPrivateMessageCommand(commandLabel)) {
 			return true;
 		}
@@ -242,12 +277,22 @@ public class CommandListener implements Listener {
 			return true;
 		}
 
+		if (plugin.getStreamModeManager().isEnabled(targetPlayer.getUniqueId())) {
+			event.setCancelled(true);
+			notifyStreamBlockedSenderIfNeeded(sender, targetPlayer);
+			return false;
+		}
+
+		if (!plugin.getConfig().getBoolean("ignore-system.enabled", true)) {
+			return true;
+		}
+
 		if (!plugin.getIgnoreManager().isIgnoring(targetPlayer.getUniqueId(), sender.getUniqueId())) {
 			return true;
 		}
 
 		event.setCancelled(true);
-		notifyBlockedSenderIfNeeded(sender, targetPlayer);
+		notifyIgnoreBlockedSenderIfNeeded(sender, targetPlayer);
 		return false;
 	}
 
@@ -259,6 +304,94 @@ public class CommandListener implements Listener {
 		return commandLabel.equalsIgnoreCase("msg")
 				|| commandLabel.equalsIgnoreCase("tell")
 				|| commandLabel.equalsIgnoreCase("w");
+	}
+
+	private boolean isStreamFilteredBroadcastCommand(String commandLabel) {
+		if (commandLabel == null || commandLabel.isBlank()) {
+			return false;
+		}
+
+		return commandLabel.equalsIgnoreCase("say")
+				|| commandLabel.equalsIgnoreCase("minecraft:say")
+				|| commandLabel.equalsIgnoreCase("me")
+				|| commandLabel.equalsIgnoreCase("minecraft:me");
+	}
+
+	private void handleStreamFilteredBroadcastCommand(Player sender, String[] parts, String commandLabel) {
+		if (sender == null || parts == null || parts.length < 2) {
+			return;
+		}
+
+		String content = joinParts(parts, 1);
+		if (content.isBlank()) {
+			return;
+		}
+
+		if (commandLabel.equalsIgnoreCase("say") || commandLabel.equalsIgnoreCase("minecraft:say")) {
+			broadcastSayMessage(sender, content);
+			return;
+		}
+
+		if (commandLabel.equalsIgnoreCase("me") || commandLabel.equalsIgnoreCase("minecraft:me")) {
+			broadcastMeMessage(sender, content);
+		}
+	}
+
+	private void broadcastSayMessage(Player sender, String content) {
+		Component message = Component.text("[Server] ", NamedTextColor.LIGHT_PURPLE)
+				.append(Component.text(content, NamedTextColor.WHITE));
+
+		for (Player viewer : Bukkit.getOnlinePlayers()) {
+			if (shouldHideByStreamMode(sender, viewer)) {
+				continue;
+			}
+			viewer.sendMessage(message);
+		}
+
+		Bukkit.getConsoleSender().sendMessage(message);
+	}
+
+	private void broadcastMeMessage(Player sender, String content) {
+		String senderName = sender.getName() == null ? "Unknown" : sender.getName();
+
+		Component message = Component.text("* ", NamedTextColor.LIGHT_PURPLE)
+				.append(Component.text(senderName + " " + content, NamedTextColor.LIGHT_PURPLE));
+
+		for (Player viewer : Bukkit.getOnlinePlayers()) {
+			if (shouldHideByStreamMode(sender, viewer)) {
+				continue;
+			}
+			viewer.sendMessage(message);
+		}
+
+		Bukkit.getConsoleSender().sendMessage(message);
+	}
+
+	private boolean shouldHideByStreamMode(Player sender, Player viewer) {
+		if (sender == null || viewer == null) {
+			return false;
+		}
+
+		if (sender.getUniqueId().equals(viewer.getUniqueId())) {
+			return false;
+		}
+
+		return plugin.getStreamModeManager().isEnabled(viewer.getUniqueId());
+	}
+
+	private String joinParts(String[] parts, int startIndex) {
+		if (parts == null || startIndex < 0 || startIndex >= parts.length) {
+			return "";
+		}
+
+		StringBuilder builder = new StringBuilder();
+		for (int i = startIndex; i < parts.length; i++) {
+			builder.append(parts[i]);
+			if (i < parts.length - 1) {
+				builder.append(" ");
+			}
+		}
+		return builder.toString().trim();
 	}
 
 	private Player extractPrivateMessageTarget(String[] parts) {
@@ -274,7 +407,7 @@ public class CommandListener implements Listener {
 		return Bukkit.getPlayerExact(targetName);
 	}
 
-	private void notifyBlockedSenderIfNeeded(Player sender, Player targetPlayer) {
+	private void notifyIgnoreBlockedSenderIfNeeded(Player sender, Player targetPlayer) {
 		if (sender == null) {
 			return;
 		}
@@ -303,6 +436,29 @@ public class CommandListener implements Listener {
 			sender.sendMessage(miniMessage.deserialize(resolved));
 		} catch (Exception e) {
 			sender.sendMessage(Component.text("Your message could not be delivered because that player is ignoring you."));
+		}
+	}
+
+	private void notifyStreamBlockedSenderIfNeeded(Player sender, Player targetPlayer) {
+		if (sender == null) {
+			return;
+		}
+
+		String rawMessage = plugin.getLanguageManager().getMessage("stream.blocked-sender-message");
+		if (rawMessage == null || rawMessage.isBlank() || rawMessage.equals("stream.blocked-sender-message")) {
+			rawMessage = "Your message could not be delivered because that player is in stream mode.";
+		}
+
+		String targetName = targetPlayer != null && targetPlayer.getName() != null
+				? targetPlayer.getName()
+				: "player";
+
+		String resolved = rawMessage.replace("{player}", targetName);
+
+		try {
+			sender.sendMessage(miniMessage.deserialize(resolved));
+		} catch (Exception e) {
+			sender.sendMessage(Component.text("Your message could not be delivered because that player is in stream mode."));
 		}
 	}
 

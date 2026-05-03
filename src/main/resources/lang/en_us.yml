@@ -119,3 +119,4 @@ stream:
   no-permission: "You do not have permission to use this command."
   enabled: "Stream mode enabled. You will now hide chat from other players."
   disabled: "Stream mode disabled. You can now see chat from other players again."
+  blocked-sender-message: "<red>Your message could not be delivered because that player is in stream mode.</red>"
