@@ -1,7 +1,8 @@
 name: Chadchat
-version: 0.8.1
+version: 0.8.3
 main: basementhost.randomchad.ChadchatPlugin
-api-version: '1.21'
+# Minimum supported server version; keep this lower than the compilation target.
+api-version: '26.1.2'
 description: Chat moderation, mute, ignore/block, history, whitelist, and translation plugin with rate limiting, quota management, and AI/local filtering
 author: Random_Chad
 softdepend: [PlaceholderAPI]
@@ -9,7 +10,7 @@ softdepend: [PlaceholderAPI]
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|translate|quota>
+    usage: /chadchat <reload|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|stream|translate|quota>
 
 permissions:
   chadchat.admin:

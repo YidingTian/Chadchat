@@ -1,10 +1,10 @@
 package basementhost.randomchad.listener;
 
 import basementhost.randomchad.ChadchatPlugin;
-import basementhost.randomchad.TimeUtil;
-import basementhost.randomchad.moderation.CheckResult;
-import basementhost.randomchad.moderation.HybridModerationService;
-import basementhost.randomchad.moderation.ModerationResult;
+import basementhost.randomchad.model.CheckResult;
+import basementhost.randomchad.model.ModerationResult;
+import basementhost.randomchad.service.HybridModerationService;
+import basementhost.randomchad.util.TimeUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -27,7 +27,7 @@ public class CommandListener implements Listener {
 		this.plugin = plugin;
 	}
 
-	@EventHandler
+	@EventHandler(ignoreCancelled = true)
 	public void onPlayerCommand(PlayerCommandPreprocessEvent event) {
 		Player player = event.getPlayer();
 		FileConfiguration config = plugin.getConfig();

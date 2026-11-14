@@ -2,18 +2,39 @@ package basementhost.randomchad;
 
 import basementhost.randomchad.command.ChadchatCommand;
 import basementhost.randomchad.command.ChadchatTabCompleter;
+import basementhost.randomchad.integration.ChadchatPlaceholderExpansion;
+import basementhost.randomchad.lang.LanguageManager;
 import basementhost.randomchad.listener.ChatListener;
 import basementhost.randomchad.listener.CommandListener;
 import basementhost.randomchad.listener.PlayerJoinListener;
-import basementhost.randomchad.moderation.*;
-import basementhost.randomchad.stream.StreamModeManager;
-import basementhost.randomchad.translation.OpenAiCompatibleTranslationService;
-import basementhost.randomchad.translation.TranslationApiKeyManager;
-import basementhost.randomchad.translation.TranslationCacheManager;
-import basementhost.randomchad.translation.TranslationMessageRegistry;
-import basementhost.randomchad.translation.TranslationProfileManager;
-import basementhost.randomchad.translation.TranslationService;
-import basementhost.randomchad.translation.UntranslatableMessageRegistry;
+import basementhost.randomchad.manager.ChatRateLimiter;
+import basementhost.randomchad.manager.HistoryManager;
+import basementhost.randomchad.manager.IgnoreManager;
+import basementhost.randomchad.manager.ModerationActionHandler;
+import basementhost.randomchad.manager.ModerationApiKeyManager;
+import basementhost.randomchad.manager.ModerationLogManager;
+import basementhost.randomchad.manager.ModerationStrikeManager;
+import basementhost.randomchad.manager.MuteDisplayManager;
+import basementhost.randomchad.manager.MuteManager;
+import basementhost.randomchad.manager.StreamModeManager;
+import basementhost.randomchad.manager.TranslationApiKeyManager;
+import basementhost.randomchad.manager.TranslationCacheManager;
+import basementhost.randomchad.manager.TranslationMessageRegistry;
+import basementhost.randomchad.manager.TranslationProfileManager;
+import basementhost.randomchad.manager.UntranslatableMessageRegistry;
+import basementhost.randomchad.manager.WhitelistManager;
+import basementhost.randomchad.manager.WordListManager;
+import basementhost.randomchad.model.AutoMuteStage;
+import basementhost.randomchad.service.AiModerationService;
+import basementhost.randomchad.service.HybridModerationService;
+import basementhost.randomchad.service.LocalModerationService;
+import basementhost.randomchad.service.ModerationService;
+import basementhost.randomchad.service.NoopAiModerationService;
+import basementhost.randomchad.service.OpenAiCompatibleModerationService;
+import basementhost.randomchad.service.OpenAiCompatibleTranslationService;
+import basementhost.randomchad.service.TranslationService;
+import basementhost.randomchad.task.MuteRefreshTask;
+import basementhost.randomchad.util.ChatTextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
@@ -286,6 +307,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 		return getConfig().getString("chat.format", "{translate_button} {player_name}: {message}");
 	}
 
+	public boolean isChatDisplayEnabled() {
+		return getConfig().getBoolean("chat.enabled", true);
+	}
+
 	public StreamModeManager getStreamModeManager() {
 		return streamModeManager;
 	}
@@ -445,7 +470,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	public Component getDisplayNameForChat(Player player) {
 		Component displayName = player.displayName();
 		if (displayName != null) {
-			return displayName;
+			return ChatTextUtil.parseColors(displayName);
 		}
 		return Component.text(player.getName(), NamedTextColor.YELLOW);
 	}

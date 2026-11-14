@@ -2,7 +2,7 @@ plugins {
     id 'java'
 }
 group = 'basementhost.randomchad.Chadchat'
-version = '0.8.1'
+version = '0.8.3'
 repositories {
     mavenCentral()
     maven {
@@ -14,18 +14,23 @@ repositories {
         url = 'https://repo.helpch.at/releases'
     }
 }
+// Use -PpaperApiVersion=26.1.2.build.+ or 26.2.build.+ to check older APIs yourself.
+def paperApiVersion = providers.gradleProperty('paperApiVersion').getOrElse('26.3.build.+')
+
 dependencies {
-    compileOnly 'io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT'
+    compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
     compileOnly 'me.clip:placeholderapi:2.11.6'
     implementation 'com.google.code.gson:gson:2.10.1'
 }
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(25)
     }
 }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+    options.release = 25
+    options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:removal'])
 }
 jar {
     manifest {

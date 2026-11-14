@@ -59,7 +59,21 @@ debug:
 # Chat display settings
 # =========================================================
 chat:
+  # Master switch for Chadchat's public chat display settings.
+  # true: use format, group formats, prefix/suffix placeholders and the translation button.
+  # false: use the renderer already supplied by Paper or another chat plugin.
+  # Moderation, mutes, rate limits, ignore lists and stream mode remain active.
+  # Translation commands remain available, but new chat messages have no Chadchat button.
+  # Missing this setting in an existing config defaults to true.
+  enabled: true
+
   # Main public chat format.
+  # Supported in formats, display names, prefixes/suffixes and the translation button:
+  # - MiniMessage: <gold>, <#FFAA00>, <gradient:red:blue>text</gradient>, <rainbow>text</rainbow>
+  # - Legacy colors and styles: &6, &l, &r (section-sign codes are also supported)
+  # - Legacy RGB: &#FFAA00 or &x&F&F&A&A&0&0
+  # Typed player messages stay literal; wrap {message} in a tag to set its display color.
+  # Do not escape MiniMessage angle brackets with backslashes.
   # Available placeholders may include:
   #   {translate_button}
   #   {player_name}
@@ -69,11 +83,13 @@ chat:
   format: "{translate_button} {player_name}<white>: </white>{message}"
 
   # PlaceholderAPI placeholder used for player prefix.
+  # The returned text may use MiniMessage, & colors, section-sign colors or RGB codes.
   # Example with LuckPerms:
   #   %luckperms_prefix%
   prefix-placeholder: "%luckperms_prefix%"
 
   # PlaceholderAPI placeholder used for player suffix.
+  # The returned text supports the same color formats as the prefix.
   # Example with LuckPerms:
   #   %luckperms_suffix%
   suffix-placeholder: "%luckperms_suffix%"
@@ -216,28 +232,49 @@ translation:
 
   button:
     # Text displayed before translatable chat messages.
+    # Supports MiniMessage and legacy colors, e.g. "<aqua>[🌐]</aqua>" or "&b[🌐]".
     text: "[🌐]"
 
   provider:
     # Provider type used by this plugin.
+    # Keep this name for OpenAI, DeepSeek and Gemini: it describes the API format.
     name: "openai-compatible"
 
     # Base API URL for the translation provider.
     # Do NOT include /v1/chat/completions here.
     base-url: "https://api.openai.com"
 
+    # Optional FULL Chat Completions URL; overrides base-url when not empty.
+    # Leave empty to use {base-url}/v1/chat/completions as before.
+    endpoint: ""
+
+    # Copy ONE example's fields into this provider section (do not create duplicate keys).
+    # DeepSeek:
+    #   base-url: "https://api.deepseek.com"
+    #   endpoint: "https://api.deepseek.com/chat/completions"
+    #   model: "deepseek-flash"
+    #   api-keys: ["YOUR_DEEPSEEK_API_KEY"]
+    # Gemini Developer API / Google AI Studio (OpenAI-compatible endpoint):
+    #   endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    #   model: "gemini-4-hydrogen"
+    #   api-keys: ["YOUR_GEMINI_API_KEY"]
+    # Model IDs depend on your provider/account; check the provider's model list.
+    # More examples and setup steps: docs/CONFIGURATION.md in the source project.
+
     # Legacy single key.
     # Used only when api-keys is empty.
+    # To use just this field, set api-keys: [] below.
     api-key: "YOUR_TRANSLATION_API_KEY"
 
     # Preferred multi-key list.
     # If this list is not empty, it will be used instead of api-key.
+    # All keys in this section must belong to the same provider as endpoint/base-url.
     api-keys:
       - "YOUR_TRANSLATION_API_KEY_1"
       - "YOUR_TRANSLATION_API_KEY_2"
 
     # Model name used for translation.
-    model: "deepseek-v4-flash"
+    model: "gpt-4o-mini"
 
     key-selection:
       # Supported values:
@@ -364,30 +401,49 @@ ai-moderation:
     #   openai-compatible
     #
     # This plugin currently sends OpenAI-style Chat Completions requests:
-    #   POST {base-url}/v1/chat/completions
+    #   POST endpoint (when set), or {base-url}/v1/chat/completions
     #
     # So the target service MUST support an OpenAI-compatible API.
+    # Keep this name for OpenAI, DeepSeek and Gemini.
     name: "openai-compatible"
 
     # Base API URL for moderation requests.
     #
     # Important:
     # - Do NOT include the trailing /v1/chat/completions part here.
-    # - This plugin will append /v1/chat/completions automatically.
+    # - When endpoint is empty, /v1/chat/completions is appended automatically.
     base-url: "https://api.openai.com"
+
+    # Optional FULL Chat Completions URL; overrides base-url when not empty.
+    endpoint: ""
+
+    # Copy ONE example's fields here, independently of the translation provider.
+    # DeepSeek:
+    #   base-url: "https://api.deepseek.com"
+    #   endpoint: "https://api.deepseek.com/chat/completions"
+    #   model: "deepseek-flash"
+    #   api-keys: ["YOUR_DEEPSEEK_API_KEY"]
+    # Gemini Developer API / Google AI Studio (OpenAI-compatible endpoint):
+    #   endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    #   model: "gemini-4-hydrogen"
+    #   api-keys: ["YOUR_GEMINI_API_KEY"]
+    # Model IDs depend on your provider/account; check the provider's model list.
+    # More examples and setup steps: docs/CONFIGURATION.md in the source project.
 
     # Legacy single key.
     # Used only when api-keys is empty.
+    # To use just this field, set api-keys: [] below.
     api-key: "YOUR_MODERATION_API_KEY"
 
     # Preferred multi-key list.
     # If this list is not empty, it will be used instead of api-key.
+    # All keys in this section must belong to the same provider as endpoint/base-url.
     api-keys:
       - "YOUR_MODERATION_API_KEY_1"
       - "YOUR_MODERATION_API_KEY_2"
 
     # Model name used for moderation / classification.
-    model: "deepseek-v4-flash"
+    model: "gpt-4o-mini"
 
     key-selection:
       # Supported values:

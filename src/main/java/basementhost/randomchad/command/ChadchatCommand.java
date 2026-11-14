@@ -1,12 +1,12 @@
 package basementhost.randomchad.command;
 
 import basementhost.randomchad.ChadchatPlugin;
-import basementhost.randomchad.TimeUtil;
-import basementhost.randomchad.moderation.LanguageManager;
-import basementhost.randomchad.translation.TranslatableMessage;
-import basementhost.randomchad.translation.TranslationProfile;
-import basementhost.randomchad.translation.TranslationProfileManager;
-import basementhost.randomchad.translation.TranslationResult;
+import basementhost.randomchad.lang.LanguageManager;
+import basementhost.randomchad.manager.TranslationProfileManager;
+import basementhost.randomchad.model.TranslatableMessage;
+import basementhost.randomchad.model.TranslationProfile;
+import basementhost.randomchad.model.TranslationResult;
+import basementhost.randomchad.util.TimeUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;

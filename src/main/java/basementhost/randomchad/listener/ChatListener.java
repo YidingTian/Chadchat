@@ -1,23 +1,30 @@
 package basementhost.randomchad.listener;
 
-import basementhost.randomchad.*;
-import basementhost.randomchad.moderation.CheckResult;
-import basementhost.randomchad.moderation.HybridModerationService;
-import basementhost.randomchad.moderation.ModerationResult;
+import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.model.CheckResult;
+import basementhost.randomchad.model.ModerationResult;
+import basementhost.randomchad.service.HybridModerationService;
+import basementhost.randomchad.util.ChatTextUtil;
+import basementhost.randomchad.util.TimeUtil;
+import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+
+import java.util.Set;
+import java.util.UUID;
 
 public class ChatListener implements Listener {
 
@@ -28,22 +35,39 @@ public class ChatListener implements Listener {
 		this.plugin = plugin;
 	}
 
-	@EventHandler
+	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onPlayerChat(AsyncChatEvent event) {
-		Player player = event.getPlayer();
+		UUID senderId = event.getPlayer().getUniqueId();
 		String plainMessage = PlainTextComponentSerializer.plainText().serialize(event.message());
+		Set<Audience> viewers = Set.copyOf(event.viewers());
+		ChatRenderer renderer = event.renderer();
+		event.setCancelled(true);
 
-		if (isMutedAndHandle(player, event)) {
+		// Finish handling the event here; player state and placeholders belong on the server thread.
+		Runnable processMessage = () -> {
+			Player player = Bukkit.getPlayer(senderId);
+			if (player != null && player.isOnline()) {
+				processPlayerMessage(player, plainMessage, viewers, renderer);
+			}
+		};
+		if (event.isAsynchronous()) {
+			Bukkit.getScheduler().runTask(plugin, processMessage);
+		} else {
+			processMessage.run();
+		}
+	}
+
+	private void processPlayerMessage(Player player, String plainMessage, Set<Audience> viewers, ChatRenderer renderer) {
+		if (isMutedAndHandle(player)) {
 			return;
 		}
 
-		if (!checkRateLimit(player, plainMessage, event)) {
+		if (!checkRateLimit(player, plainMessage)) {
 			return;
 		}
 
 		if (plugin.getWhitelistManager().isWhitelisted(player, plainMessage)) {
-			event.setCancelled(true);
-			broadcastPlayerMessage(player, plainMessage);
+			broadcastPlayerMessage(player, plainMessage, viewers, renderer);
 			return;
 		}
 
@@ -51,25 +75,26 @@ public class ChatListener implements Listener {
 
 		if (!hybridService.shouldUseAiPath(player, plainMessage)) {
 			ModerationResult moderationResult = hybridService.moderateLocalOnly(player, plainMessage);
-			handleModerationResultSync(event, player, plainMessage, moderationResult);
+			handleModerationResult(player, plainMessage, moderationResult, viewers, renderer);
 			return;
 		}
 
-		event.setCancelled(true);
-
 		hybridService.moderateAsync(player, plainMessage).thenAccept(moderationResult -> {
+			if (!plugin.isEnabled()) {
+				return;
+			}
 			Bukkit.getScheduler().runTask(plugin, () -> {
 				Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId());
 				if (onlinePlayer == null || !onlinePlayer.isOnline()) {
 					return;
 				}
 
-				handleModerationResultAsync(onlinePlayer, plainMessage, moderationResult);
+				handleModerationResult(onlinePlayer, plainMessage, moderationResult, viewers, renderer);
 			});
 		});
 	}
 
-	private boolean isMutedAndHandle(Player player, AsyncChatEvent event) {
+	private boolean isMutedAndHandle(Player player) {
 		if (player.hasPermission("chadchat.bypass.mute")) {
 			return false;
 		}
@@ -78,7 +103,6 @@ public class ChatListener implements Listener {
 			return false;
 		}
 
-		event.setCancelled(true);
 		String reason = plugin.getMuteManager().getReason(player.getUniqueId());
 
 		if (plugin.getMuteManager().isPermanentlyMuted(player.getUniqueId())) {
@@ -123,7 +147,7 @@ public class ChatListener implements Listener {
 		return true;
 	}
 
-	private boolean checkRateLimit(Player player, String plainMessage, AsyncChatEvent event) {
+	private boolean checkRateLimit(Player player, String plainMessage) {
 		if (player.hasPermission("chadchat.bypass.rate-limit")) {
 			return true;
 		}
@@ -132,7 +156,6 @@ public class ChatListener implements Listener {
 		CheckResult result = plugin.getChatRateLimiter().checkAndRecord(player.getUniqueId(), messageLength);
 
 		if (!result.isAllowed()) {
-			event.setCancelled(true);
 			player.sendMessage(Component.text(result.getReason()));
 			return false;
 		}
@@ -140,26 +163,7 @@ public class ChatListener implements Listener {
 		return true;
 	}
 
-	private void handleModerationResultSync(AsyncChatEvent event, Player player, String plainMessage, ModerationResult moderationResult) {
-		logModerationResult(player, moderationResult);
-
-		if (moderationResult.isFlagged()) {
-			plugin.getModerationActionHandler().applyFlaggedResult(player, plainMessage, moderationResult);
-
-			if (moderationResult.shouldReplace()) {
-				event.setCancelled(true);
-				broadcastPlayerMessage(player, moderationResult.getFinalMessage());
-			} else {
-				event.setCancelled(true);
-			}
-			return;
-		}
-
-		event.setCancelled(true);
-		broadcastPlayerMessage(player, plainMessage);
-	}
-
-	private void handleModerationResultAsync(Player player, String plainMessage, ModerationResult moderationResult) {
+	private void handleModerationResult(Player player, String plainMessage, ModerationResult moderationResult, Set<Audience> viewers, ChatRenderer renderer) {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
@@ -174,7 +178,7 @@ public class ChatListener implements Listener {
 				? moderationResult.getFinalMessage()
 				: plainMessage;
 
-		broadcastPlayerMessage(player, finalMessage);
+		broadcastPlayerMessage(player, finalMessage, viewers, renderer);
 	}
 
 	private void logModerationResult(Player player, ModerationResult moderationResult) {
@@ -200,12 +204,13 @@ public class ChatListener implements Listener {
 		format = applyPlaceholders(player, format);
 		format = convertInternalPlaceholdersToMiniMessageTags(format);
 
-		Component playerPrefixComponent = parseLegacyText(plugin.getPlayerPrefixForChat(player));
-		Component playerSuffixComponent = parseLegacyText(plugin.getPlayerSuffixForChat(player));
+		Component playerPrefixComponent = ChatTextUtil.parseColors(plugin.getPlayerPrefixForChat(player));
+		Component playerSuffixComponent = ChatTextUtil.parseColors(plugin.getPlayerSuffixForChat(player));
 		Component playerNameComponent = plugin.getDisplayNameForChat(player);
-		Component messageComponent = Component.text(message, NamedTextColor.WHITE);
+		// Keep typed text literal while allowing the server template to supply its color.
+		Component messageComponent = Component.text(message);
 
-		return miniMessage.deserialize(
+		return ChatTextUtil.parseFormat(
 				format,
 				Placeholder.component("translate_button", translateButton),
 				Placeholder.component("player_prefix", playerPrefixComponent),
@@ -228,27 +233,35 @@ public class ChatListener implements Listener {
 				.replace("{message}", "<message>");
 	}
 
-	private void broadcastPlayerMessage(Player sender, String message) {
-		Component translateButton = buildTranslateButton(sender, message);
-		Component normalChatLine = buildChatLine(sender, message, translateButton);
-
-		for (Player viewer : Bukkit.getOnlinePlayers()) {
-			if (shouldHideByStreamMode(sender, viewer)) {
-				continue;
-			}
-
-			if (shouldHideOriginalMessageForViewer(sender, viewer)) {
-				Component replacement = buildBlockedPlaceholderForViewer(sender, viewer);
-				if (replacement != null) {
-					viewer.sendMessage(replacement);
-				}
-				continue;
-			}
-
-			viewer.sendMessage(normalChatLine);
+	private void broadcastPlayerMessage(Player sender, String message, Set<Audience> viewers, ChatRenderer renderer) {
+		Component customChatLine = null;
+		if (plugin.isChatDisplayEnabled()) {
+			customChatLine = buildChatLine(sender, message, buildTranslateButton(sender, message));
 		}
+		Component displayName = sender.displayName();
+		Component messageComponent = Component.text(message);
 
-		Bukkit.getConsoleSender().sendMessage(normalChatLine);
+		// Keep the event's recipients so another plugin's visibility choices are respected.
+		for (Audience audience : viewers) {
+			if (audience instanceof Player viewer) {
+				if (!viewer.isOnline() || shouldHideByStreamMode(sender, viewer)) {
+					continue;
+				}
+				if (shouldHideOriginalMessageForViewer(sender, viewer)) {
+					Component replacement = buildBlockedPlaceholderForViewer(sender, viewer);
+					if (replacement != null) {
+						viewer.sendMessage(replacement);
+					}
+					continue;
+				}
+			}
+
+			// Disabling our layout keeps the renderer already supplied by Paper or another plugin.
+			Component chatLine = customChatLine != null
+					? customChatLine
+					: renderer.render(sender, displayName, messageComponent, audience);
+			audience.sendMessage(chatLine);
+		}
 	}
 
 	private boolean shouldHideByStreamMode(Player sender, Player viewer) {
@@ -331,17 +344,9 @@ public class ChatListener implements Listener {
 
 		String hoverText = plugin.getLanguageManager().getMessage("translation.button-hover");
 
-		return Component.text(buttonText, NamedTextColor.AQUA)
+		return ChatTextUtil.parseColors(buttonText).colorIfAbsent(NamedTextColor.AQUA)
 				.clickEvent(ClickEvent.runCommand("/chadchat translate view " + messageId))
 				.hoverEvent(HoverEvent.showText(Component.text(hoverText)));
-	}
-
-	private Component parseLegacyText(String text) {
-		if (text == null || text.isEmpty()) {
-			return Component.empty();
-		}
-
-		return LegacyComponentSerializer.legacyAmpersand().deserialize(text);
 	}
 
 	private String applyPlaceholders(Player player, String text) {
