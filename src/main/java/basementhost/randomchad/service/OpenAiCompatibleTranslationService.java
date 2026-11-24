@@ -110,10 +110,6 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 	}
 
 	private TranslationResult doTranslateOnce(String text, String targetLanguage, String apiKey) {
-		String baseUrl = plugin.getConfig().getString("translation.provider.base-url", "https://api.openai.com");
-		String model = plugin.getConfig().getString("translation.provider.model", "gpt-4o-mini");
-		int timeoutMillis = plugin.getConfig().getInt("translation.request.timeout-millis", 5000);
-
 		if (apiKey == null || apiKey.isBlank()) {
 			return TranslationResult.failure(
 					text,
@@ -124,20 +120,15 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			);
 		}
 
-		// A full endpoint overrides base-url, including the provider's complete API path.
-		String configuredEndpoint = plugin.getConfig().getString("translation.provider.endpoint", "");
-		String endpoint = configuredEndpoint == null || configuredEndpoint.isBlank()
-				? normalizeBaseUrl(baseUrl) + "/v1/chat/completions"
-				: configuredEndpoint.trim();
-
 		try {
-			String requestBody = buildRequestBody(text, targetLanguage, model);
+			ChatCompletionSettings settings = ChatCompletionSettings.read(plugin.getConfig(), "translation", 0.2);
+			String requestBody = buildRequestBody(text, targetLanguage, settings);
 
 			if (plugin.isDebugSectionEnabled("translation-request")) {
 				plugin.getLogger().info("Translation request body: " + requestBody);
 			}
 
-			String responseText = sendPostRequest(endpoint, apiKey, requestBody, timeoutMillis);
+			String responseText = sendPostRequest(settings.endpoint(), apiKey, requestBody, settings.timeoutMillis());
 			String rawAssistantContent = extractAssistantContent(responseText);
 			String translatedText = sanitizeAssistantOutput(rawAssistantContent);
 
@@ -230,7 +221,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		}
 	}
 
-	private String buildRequestBody(String text, String targetLanguage, String model) {
+	private static String buildRequestBody(String text, String targetLanguage, ChatCompletionSettings settings) {
 		String systemPrompt = """
 				You are a Minecraft chat translator.
 				Translate the user's text into the target language.
@@ -240,16 +231,10 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 		String userPrompt = "Translate to " + targetLanguage + ": " + text;
 
-		JsonObject requestBody = new JsonObject();
-		requestBody.addProperty("model", model);
-
-		boolean includeTemperature = plugin.getConfig().getBoolean("translation.request.include-temperature", false);
-		double temperature = plugin.getConfig().getDouble("translation.request.temperature", 0.2);
-		if (includeTemperature) {
-			requestBody.addProperty("temperature", temperature);
+		JsonObject requestBody = settings.createBody();
+		if (settings.completionLimit() == 0) {
+			requestBody.addProperty("max_tokens", ChatCompletionSettings.DEFAULT_OUTPUT_LIMIT);
 		}
-
-		requestBody.addProperty("max_tokens", 600);
 
 		JsonArray messages = new JsonArray();
 
@@ -357,8 +342,8 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				|| normalized.contains("can't provide a translation");
 	}
 
-	private String sendPostRequest(String endpoint, String apiKey, String body, int timeoutMillis) throws Exception {
-		HttpURLConnection connection = (HttpURLConnection) URI.create(endpoint).toURL().openConnection();
+	private String sendPostRequest(URI endpoint, String apiKey, String body, int timeoutMillis) throws Exception {
+		HttpURLConnection connection = (HttpURLConnection) endpoint.toURL().openConnection();
 
 		connection.setRequestMethod("POST");
 		connection.setRequestProperty("Authorization", "Bearer " + apiKey);
@@ -432,16 +417,6 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				|| statusCode == 502
 				|| statusCode == 503
 				|| statusCode == 504;
-	}
-
-	private String normalizeBaseUrl(String baseUrl) {
-		if (baseUrl == null || baseUrl.isBlank()) {
-			return "https://api.openai.com";
-		}
-		if (baseUrl.endsWith("/")) {
-			return baseUrl.substring(0, baseUrl.length() - 1);
-		}
-		return baseUrl;
 	}
 
 	private static class HttpRequestException extends Exception {

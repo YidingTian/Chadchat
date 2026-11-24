@@ -1,0 +1,7 @@
+# Unspecified segments come from default.yml.
+segments:
+  role: "Classify one short Minecraft chat message using the server rules. Keep the result concise."
+  user-template: |
+    Player: {player}
+    Chat text to review:
+    {message}

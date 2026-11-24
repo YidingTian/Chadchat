@@ -1,0 +1,7 @@
+# Unspecified segments come from default.yml.
+segments:
+  role: "Review one Minecraft chat message. Interpret slang and mixed-language spelling in context."
+  user-template: |
+    Sender: {player}
+    Review input:
+    {message}

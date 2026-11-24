@@ -1,5 +1,5 @@
 name: Chadchat
-version: 0.8.3
+version: 0.8.4
 main: basementhost.randomchad.ChadchatPlugin
 # Minimum supported server version; keep this lower than the compilation target.
 api-version: '26.1.2'

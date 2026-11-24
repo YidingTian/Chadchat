@@ -259,7 +259,6 @@ translation:
     #   model: "gemini-4-hydrogen"
     #   api-keys: ["YOUR_GEMINI_API_KEY"]
     # Model IDs depend on your provider/account; check the provider's model list.
-    # More examples and setup steps: docs/CONFIGURATION.md in the source project.
 
     # Legacy single key.
     # Used only when api-keys is empty.
@@ -274,7 +273,7 @@ translation:
       - "YOUR_TRANSLATION_API_KEY_2"
 
     # Model name used for translation.
-    model: "gpt-4o-mini"
+    model: "gpt-6-luna"
 
     key-selection:
       # Supported values:
@@ -298,7 +297,17 @@ translation:
     # Timeout for one translation request in milliseconds.
     timeout-millis: 15000
 
+    # OpenAI official translation only. Includes visible output and reasoning tokens.
+    # A missing or non-positive value uses 600. Other providers keep max_tokens: 600.
+    max-completion-tokens: 600
+
+    # OpenAI official translation only. Leave blank for automatic behavior:
+    # GPT-6 Luna uses "none"; other models use their API defaults.
+    # Set a value explicitly only if the selected model supports it.
+    reasoning-effort: ""
+
     # Whether to include the "temperature" field in the API request.
+    # Omitted when an explicit OpenAI reasoning effort other than "none" is sent.
     include-temperature: false
 
     # Sampling temperature.
@@ -394,6 +403,11 @@ ai-moderation:
   #   AI_ALL       = always send all messages to AI
   mode: "LOCAL_THEN_AI"
 
+  # Empty selects a moderation-prompt/<model>.yml file by model ID, with default.yml as fallback.
+  # To use a named preset or your own file, set its filename without the .yml extension.
+  # Edit copies in plugins/Chadchat/moderation-prompt/ and run /chadchat reload.
+  prompt-profile: ""
+
   provider:
     # Provider type used by this plugin.
     #
@@ -428,7 +442,6 @@ ai-moderation:
     #   model: "gemini-4-hydrogen"
     #   api-keys: ["YOUR_GEMINI_API_KEY"]
     # Model IDs depend on your provider/account; check the provider's model list.
-    # More examples and setup steps: docs/CONFIGURATION.md in the source project.
 
     # Legacy single key.
     # Used only when api-keys is empty.
@@ -443,7 +456,7 @@ ai-moderation:
       - "YOUR_MODERATION_API_KEY_2"
 
     # Model name used for moderation / classification.
-    model: "gpt-4o-mini"
+    model: "gpt-6-luna"
 
     key-selection:
       # Supported values:
@@ -467,8 +480,15 @@ ai-moderation:
     # Timeout for one AI moderation request in milliseconds.
     timeout-millis: 15000
 
+    # Official OpenAI only. Includes visible output and reasoning tokens.
+    max-completion-tokens: 600
+
+    # Official OpenAI only. Blank uses "none" for GPT-6 Luna or API defaults for other models.
+    reasoning-effort: ""
+
     # Whether to include the "temperature" field in the API request.
     # For moderation / classification tasks, false is usually recommended.
+    # Omitted when an explicit OpenAI reasoning effort other than "none" is sent.
     include-temperature: false
 
     # Sampling temperature.
