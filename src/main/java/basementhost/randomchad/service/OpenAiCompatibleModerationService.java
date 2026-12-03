@@ -292,7 +292,7 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 
 		String reason = decision.getReason();
 		if (reason == null || reason.isBlank()) {
-			reason = "AI moderation result";
+			reason = plugin.getLanguageManager().getMessage("moderation.reasons.ai-result");
 		}
 
 		return new ModerationResult(

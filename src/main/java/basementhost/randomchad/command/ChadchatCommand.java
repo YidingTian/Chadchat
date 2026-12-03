@@ -120,7 +120,7 @@ public class ChadchatCommand implements CommandExecutor {
 				if (target.isOnline() && target.getPlayer() != null) {
 					plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
 				}
-				String displayReason = reason.isEmpty() ? "-" : reason;
+				String displayReason = reason.isEmpty() ? lang.getMessage("placeholder.empty") : reason;
 				sender.sendMessage(Component.text(
 						lang.getMessage("command.mute-success-permanent", Map.of(
 								"{player}", targetName,
@@ -142,11 +142,11 @@ public class ChadchatCommand implements CommandExecutor {
 			if (target.isOnline() && target.getPlayer() != null) {
 				plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
 			}
-			String displayReason = reason.isEmpty() ? "-" : reason;
+			String displayReason = reason.isEmpty() ? lang.getMessage("placeholder.empty") : reason;
 			sender.sendMessage(Component.text(
 					lang.getMessage("command.mute-success-temp", Map.of(
 							"{player}", targetName,
-							"{time}", durationInput,
+							"{time}", TimeUtil.formatMuteDuration(durationInput, lang),
 							"{reason}", displayReason
 					))
 			));
@@ -212,9 +212,9 @@ public class ChadchatCommand implements CommandExecutor {
 				return true;
 			}
 			String reason = plugin.getMuteManager().getReason(targetUuid);
-			String displayReason = (reason == null || reason.isEmpty()) ? "-" : reason;
+			String displayReason = (reason == null || reason.isEmpty()) ? lang.getMessage("placeholder.empty") : reason;
 			String operator = plugin.getMuteManager().getOperator(targetUuid);
-			String displayOperator = (operator == null || operator.isEmpty()) ? "-" : operator;
+			String displayOperator = lang.getOperatorDisplayName(operator);
 			if (plugin.getMuteManager().isPermanentlyMuted(targetUuid)) {
 				sender.sendMessage(Component.text(lang.getMessage("command.status-state-permanent")));
 				sender.sendMessage(Component.text(
@@ -230,7 +230,7 @@ public class ChadchatCommand implements CommandExecutor {
 				return true;
 			}
 			String remainingTime = TimeUtil.formatRemainingTime(
-					plugin.getMuteManager().getRemainingMuteMillis(targetUuid)
+					plugin.getMuteManager().getRemainingMuteMillis(targetUuid), lang
 			);
 			sender.sendMessage(Component.text(lang.getMessage("command.status-state-temp")));
 			sender.sendMessage(Component.text(
@@ -282,9 +282,9 @@ public class ChadchatCommand implements CommandExecutor {
 				String duration = String.valueOf(entry.getOrDefault("duration", ""));
 				String reason = String.valueOf(entry.getOrDefault("reason", ""));
 				String operator = String.valueOf(entry.getOrDefault("operator", ""));
-				String displayDuration = duration.isEmpty() ? "-" : duration;
-				String displayReason = reason.isEmpty() ? "-" : reason;
-				String displayOperator = operator.isEmpty() ? "-" : operator;
+				String displayDuration = duration.isEmpty() ? emptyText : TimeUtil.formatMuteDuration(duration, lang);
+				String displayReason = reason.isEmpty() ? emptyText : reason;
+				String displayOperator = lang.getOperatorDisplayName(operator);
 				sender.sendMessage(Component.text(
 						lang.getMessage("command.history-entry", Map.of(
 								"{index}", String.valueOf(displayIndex),
@@ -306,39 +306,17 @@ public class ChadchatCommand implements CommandExecutor {
 
 	private boolean handleStreamCommand(CommandSender sender, LanguageManager lang) {
 		if (!(sender instanceof Player player)) {
-			String message = lang.getMessage("stream.player-only");
-			if (message == null || message.isBlank() || message.equals("stream.player-only")) {
-				message = "Only players can use this command.";
-			}
-			sender.sendMessage(Component.text(message));
+			sender.sendMessage(Component.text(lang.getMessage("stream.player-only")));
 			return true;
 		}
 
 		if (!player.hasPermission("chadchat.stream")) {
-			String message = lang.getMessage("stream.no-permission");
-			if (message == null || message.isBlank() || message.equals("stream.no-permission")) {
-				message = lang.getMessage("command.no-permission");
-			}
-			player.sendMessage(Component.text(message));
+			player.sendMessage(Component.text(lang.getMessage("stream.no-permission")));
 			return true;
 		}
 
 		boolean enabled = plugin.getStreamModeManager().toggle(player.getUniqueId());
-
-		if (enabled) {
-			String message = lang.getMessage("stream.enabled");
-			if (message == null || message.isBlank() || message.equals("stream.enabled")) {
-				message = "Stream mode enabled. You will now hide chat from other players.";
-			}
-			player.sendMessage(Component.text(message));
-		} else {
-			String message = lang.getMessage("stream.disabled");
-			if (message == null || message.isBlank() || message.equals("stream.disabled")) {
-				message = "Stream mode disabled. You can now see chat from other players again.";
-			}
-			player.sendMessage(Component.text(message));
-		}
-
+		player.sendMessage(Component.text(lang.getMessage(enabled ? "stream.enabled" : "stream.disabled")));
 		return true;
 	}
 
@@ -646,7 +624,8 @@ public class ChadchatCommand implements CommandExecutor {
 
 		if (plugin.getUntranslatableMessageRegistry().isUntranslatable(messageId)) {
 			String reason = plugin.getUntranslatableMessageRegistry().getReason(messageId);
-			String displayReason = (reason == null || reason.isBlank()) ? "untranslatable" : reason;
+			String displayReason = lang.getMessageOrDefault("translation.reasons." + reason,
+					lang.getMessage("translation.reasons.unsafe-content"));
 
 			player.sendMessage(Component.text(
 					lang.getMessage("translation.untranslatable", Map.of(
@@ -684,7 +663,7 @@ public class ChadchatCommand implements CommandExecutor {
 						plugin.getUntranslatableMessageRegistry().markUntranslatable(messageId, "unsafe-content");
 						onlinePlayer.sendMessage(Component.text(
 								lang.getMessage("translation.untranslatable", Map.of(
-										"{reason}", "unsafe-content"
+										"{reason}", lang.getMessage("translation.reasons.unsafe-content")
 								))
 						));
 						return;
@@ -783,12 +762,12 @@ public class ChadchatCommand implements CommandExecutor {
 			try {
 				amount = Integer.parseInt(amountText);
 			} catch (NumberFormatException e) {
-				sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+				sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-invalid-amount")));
 				return true;
 			}
 
 			if (amount < 0) {
-				sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+				sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-invalid-amount")));
 				return true;
 			}
 
@@ -802,7 +781,7 @@ public class ChadchatCommand implements CommandExecutor {
 	private boolean handleQuotaAdminCheck(CommandSender sender, String playerName, LanguageManager lang) {
 		OfflinePlayer target = Bukkit.getOfflinePlayer(playerName);
 		if (!target.hasPlayedBefore() && !target.isOnline()) {
-			sender.sendMessage(Component.text(getQuotaAdminPlayerNotFoundMessage(lang)));
+			sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-player-not-found")));
 			return true;
 		}
 
@@ -815,7 +794,8 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		sender.sendMessage(Component.text(
-				getQuotaAdminCheckMessage(lang, targetName, profile.getRemainingQuota())
+				lang.getMessage("translation.quota-admin-check", Map.of("{player}", targetName,
+						"{balance}", String.valueOf(profile.getRemainingQuota())))
 		));
 		return true;
 	}
@@ -823,7 +803,7 @@ public class ChadchatCommand implements CommandExecutor {
 	private boolean handleQuotaAdminModify(CommandSender sender, String action, String playerName, int amount, LanguageManager lang) {
 		OfflinePlayer target = Bukkit.getOfflinePlayer(playerName);
 		if (!target.hasPlayedBefore() && !target.isOnline()) {
-			sender.sendMessage(Component.text(getQuotaAdminPlayerNotFoundMessage(lang)));
+			sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-player-not-found")));
 			return true;
 		}
 
@@ -844,7 +824,7 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		if (!success) {
-			sender.sendMessage(Component.text(getQuotaAdminInvalidAmountMessage(lang)));
+			sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-invalid-amount")));
 			return true;
 		}
 
@@ -853,88 +833,37 @@ public class ChadchatCommand implements CommandExecutor {
 
 		if (action.equals("add")) {
 			sender.sendMessage(Component.text(
-					getQuotaAdminAddSuccessMessage(lang, targetName, amount, balance)
+					lang.getMessage("translation.quota-admin-add-success", Map.of(
+						"{player}", targetName,
+						"{amount}", String.valueOf(amount),
+						"{balance}", String.valueOf(balance)
+					))
 			));
 			return true;
 		}
 
 		if (action.equals("reduce")) {
 			sender.sendMessage(Component.text(
-					getQuotaAdminReduceSuccessMessage(lang, targetName, amount, balance)
+					lang.getMessage("translation.quota-admin-reduce-success", Map.of(
+						"{player}", targetName,
+						"{amount}", String.valueOf(amount),
+						"{balance}", String.valueOf(balance)
+					))
 			));
 			return true;
 		}
 
 		sender.sendMessage(Component.text(
-				getQuotaAdminSetSuccessMessage(lang, targetName, balance)
+				lang.getMessage("translation.quota-admin-set-success", Map.of(
+						"{player}", targetName,
+						"{balance}", String.valueOf(balance)
+				))
 		));
 		return true;
 	}
 
 	private void sendQuotaAdminUsage(CommandSender sender, LanguageManager lang) {
-		String message = lang.getMessage("translation.quota-admin-usage");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-usage")) {
-			message = "Usage: /chadchat quota translate <add|reduce|set|check> <player> [amount]";
-		}
-		sender.sendMessage(Component.text(message));
-	}
-
-	private String getQuotaAdminPlayerNotFoundMessage(LanguageManager lang) {
-		String message = lang.getMessage("translation.quota-admin-player-not-found");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-player-not-found")) {
-			return "Player not found.";
-		}
-		return message;
-	}
-
-	private String getQuotaAdminInvalidAmountMessage(LanguageManager lang) {
-		String message = lang.getMessage("translation.quota-admin-invalid-amount");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-invalid-amount")) {
-			return "Amount must be a non-negative integer.";
-		}
-		return message;
-	}
-
-	private String getQuotaAdminCheckMessage(LanguageManager lang, String playerName, int balance) {
-		String message = lang.getMessage("translation.quota-admin-check");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-check")) {
-			message = "{player}'s translation quota: {balance}";
-		}
-		return message
-				.replace("{player}", playerName)
-				.replace("{balance}", String.valueOf(balance));
-	}
-
-	private String getQuotaAdminAddSuccessMessage(LanguageManager lang, String playerName, int amount, int balance) {
-		String message = lang.getMessage("translation.quota-admin-add-success");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-add-success")) {
-			message = "Added {amount} translation quota to {player}. New balance: {balance}";
-		}
-		return message
-				.replace("{amount}", String.valueOf(amount))
-				.replace("{player}", playerName)
-				.replace("{balance}", String.valueOf(balance));
-	}
-
-	private String getQuotaAdminReduceSuccessMessage(LanguageManager lang, String playerName, int amount, int balance) {
-		String message = lang.getMessage("translation.quota-admin-reduce-success");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-reduce-success")) {
-			message = "Reduced {amount} translation quota from {player}. New balance: {balance}";
-		}
-		return message
-				.replace("{amount}", String.valueOf(amount))
-				.replace("{player}", playerName)
-				.replace("{balance}", String.valueOf(balance));
-	}
-
-	private String getQuotaAdminSetSuccessMessage(LanguageManager lang, String playerName, int balance) {
-		String message = lang.getMessage("translation.quota-admin-set-success");
-		if (message == null || message.isBlank() || message.equals("translation.quota-admin-set-success")) {
-			message = "Set {player}'s translation quota to {balance}.";
-		}
-		return message
-				.replace("{player}", playerName)
-				.replace("{balance}", String.valueOf(balance));
+		sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-usage")));
 	}
 
 	private boolean hasAnyTranslatePermission(CommandSender sender) {
@@ -966,14 +895,7 @@ public class ChadchatCommand implements CommandExecutor {
 	}
 
 	private String getLanguageDisplayName(LanguageManager lang, String languageCode) {
-		String key = "translation-language-names." + languageCode;
-		String value = lang.getMessage(key);
-
-		if (value == null || value.isBlank() || value.equals(key)) {
-			return languageCode;
-		}
-
-		return value;
+		return lang.getMessageOrDefault("translation-language-names." + languageCode, languageCode);
 	}
 
 	private List<String> buildSupportedLanguageDisplayLines(LanguageManager lang) {
@@ -981,7 +903,7 @@ public class ChadchatCommand implements CommandExecutor {
 
 		for (String languageCode : plugin.getConfig().getStringList("translation.supported-languages")) {
 			String displayName = getLanguageDisplayName(lang, languageCode);
-			lines.add(languageCode + " - " + displayName);
+			lines.add(lang.getMessage("translation.language-option", Map.of("{code}", languageCode, "{name}", displayName)));
 		}
 
 		lines.sort(Comparator.naturalOrder());
@@ -1018,7 +940,8 @@ public class ChadchatCommand implements CommandExecutor {
 			languageCode = profileManager.getDefaultLanguage();
 		}
 
-		String currentLanguageDisplay = languageCode + " - " + getLanguageDisplayName(lang, languageCode);
+		String currentLanguageDisplay = lang.getMessage("translation.language-option",
+				Map.of("{code}", languageCode, "{name}", getLanguageDisplayName(lang, languageCode)));
 
 		player.sendMessage(Component.text(
 				lang.getMessage("translation.info-language", Map.of(

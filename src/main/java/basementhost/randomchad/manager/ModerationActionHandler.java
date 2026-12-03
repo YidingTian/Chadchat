@@ -1,13 +1,14 @@
 package basementhost.randomchad.manager;
 
 import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.lang.LanguageManager;
 import basementhost.randomchad.model.AutoMuteStage;
 import basementhost.randomchad.model.ModerationResult;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.Map;
+import java.util.Locale;
 
 public class ModerationActionHandler {
 	private final ChadchatPlugin plugin;
@@ -39,12 +40,8 @@ public class ModerationActionHandler {
 						operatorName
 				);
 
-				player.sendMessage(Component.text(
-						plugin.getLanguageManager().getMessage(
-								"messages.auto-muted",
-								Map.of("{strikes}", String.valueOf(strikeCount))
-						)
-				));
+				player.sendMessage(plugin.getLanguageManager().getFormattedMessage(
+						"messages.auto-muted", Map.of("strikes", String.valueOf(strikeCount))));
 
 				plugin.getLogger().info(
 						"Auto-muted player " + player.getName()
@@ -71,9 +68,7 @@ public class ModerationActionHandler {
 	}
 
 	private void sendGenericModerationWarning(Player player) {
-		player.sendMessage(Component.text(
-				plugin.getLanguageManager().getMessage("messages.chat-review-warning")
-		));
+		player.sendMessage(plugin.getLanguageManager().getFormattedMessage("messages.chat-review-warning", Map.of()));
 	}
 
 	private void notifyStaffReview(Player player, String originalContent, ModerationResult moderationResult) {
@@ -87,6 +82,9 @@ public class ModerationActionHandler {
 		);
 
 		boolean notifySelf = plugin.getConfig().getBoolean("staff-review.notify-self", false);
+		LanguageManager lang = plugin.getLanguageManager();
+		String category = moderationResult.getCategory().name();
+		String categoryLabel = lang.getMessageOrDefault("moderation.categories." + category.toLowerCase(Locale.ROOT), category);
 
 		for (Player online : Bukkit.getOnlinePlayers()) {
 			if (!online.hasPermission(permission)) {
@@ -97,18 +95,16 @@ public class ModerationActionHandler {
 				continue;
 			}
 
-			String message = plugin.getLanguageManager().getMessage(
+			online.sendMessage(lang.getFormattedMessage(
 					"messages.staff-review-notification",
 					Map.of(
-							"{player}", player.getName(),
-							"{category}", String.valueOf(moderationResult.getCategory()),
-							"{score}", String.valueOf(moderationResult.getScore()),
-							"{reason}", safe(moderationResult.getReason()),
-							"{message}", originalContent == null ? "" : originalContent
+							"player", player.getName(),
+							"category", categoryLabel,
+							"score", String.valueOf(moderationResult.getScore()),
+							"reason", safe(moderationResult.getReason()),
+							"message", safe(originalContent)
 					)
-			);
-
-			online.sendMessage(Component.text(message));
+			));
 		}
 	}
 

@@ -76,9 +76,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 		getLogger().info("[Chadchat] Loaded！");
 		saveDefaultConfig();
 
-		autoMuteStages = loadAutoMuteStages();
 		languageManager = new LanguageManager(this);
 		languageManager.loadLanguage();
+		autoMuteStages = loadAutoMuteStages();
 
 		chatRateLimiter = new ChatRateLimiter(this);
 
@@ -357,7 +357,10 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 			int threshold = ((Number) thresholdObj).intValue();
 			long durationSeconds = ((Number) durationObj).longValue();
-			String reason = reasonObj == null ? "Triggered automatic moderation mute" : reasonObj.toString();
+			String reason = reasonObj == null ? "" : reasonObj.toString();
+			if (reason.isBlank() || reason.equals("Auto mute: reached " + threshold + " moderation strikes")) {
+				reason = languageManager.getMessage("messages.auto-mute-reason", "{strikes}", String.valueOf(threshold));
+			}
 
 			stages.add(new AutoMuteStage(threshold, durationSeconds, reason));
 		}

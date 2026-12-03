@@ -6,8 +6,6 @@ import basementhost.randomchad.model.ModerationResult;
 import basementhost.randomchad.service.HybridModerationService;
 import basementhost.randomchad.util.TimeUtil;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
@@ -21,7 +19,6 @@ import java.util.Map;
 public class CommandListener implements Listener {
 	private final ChadchatPlugin plugin;
 	private final java.util.Set<String> replayingCommands = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<>());
-	private final MiniMessage miniMessage = MiniMessage.miniMessage();
 
 	public CommandListener(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -159,7 +156,8 @@ public class CommandListener implements Listener {
 			}
 		} else {
 			String remainingTime = TimeUtil.formatRemainingTime(
-					plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId())
+					plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId()),
+				plugin.getLanguageManager()
 			);
 
 			if (reason != null && !reason.isEmpty()) {
@@ -338,8 +336,8 @@ public class CommandListener implements Listener {
 	}
 
 	private void broadcastSayMessage(Player sender, String content) {
-		Component message = Component.text("[Server] ", NamedTextColor.LIGHT_PURPLE)
-				.append(Component.text(content, NamedTextColor.WHITE));
+		Component message = plugin.getLanguageManager().getFormattedMessage("chat.say-format",
+				Map.of("message", content));
 
 		for (Player viewer : Bukkit.getOnlinePlayers()) {
 			if (shouldHideByStreamMode(sender, viewer)) {
@@ -352,10 +350,8 @@ public class CommandListener implements Listener {
 	}
 
 	private void broadcastMeMessage(Player sender, String content) {
-		String senderName = sender.getName() == null ? "Unknown" : sender.getName();
-
-		Component message = Component.text("* ", NamedTextColor.LIGHT_PURPLE)
-				.append(Component.text(senderName + " " + content, NamedTextColor.LIGHT_PURPLE));
+		Component message = plugin.getLanguageManager().getFormattedMessage("chat.me-format",
+				Map.of("player", sender.getName(), "message", content));
 
 		for (Player viewer : Bukkit.getOnlinePlayers()) {
 			if (shouldHideByStreamMode(sender, viewer)) {
@@ -421,45 +417,13 @@ public class CommandListener implements Listener {
 			return;
 		}
 
-		String rawMessage = plugin.getLanguageManager().getMessage("ignore.blocked-sender-message");
-		if (rawMessage == null || rawMessage.isBlank()) {
-			rawMessage = "Your message could not be delivered because that player is ignoring you.";
-		}
-
-		String targetName = targetPlayer != null && targetPlayer.getName() != null
-				? targetPlayer.getName()
-				: "player";
-
-		String resolved = rawMessage.replace("{player}", targetName);
-
-		try {
-			sender.sendMessage(miniMessage.deserialize(resolved));
-		} catch (Exception e) {
-			sender.sendMessage(Component.text("Your message could not be delivered because that player is ignoring you."));
-		}
+		sender.sendMessage(plugin.getLanguageManager().getFormattedMessage("ignore.blocked-sender-message",
+				Map.of("player", targetPlayer.getName())));
 	}
 
 	private void notifyStreamBlockedSenderIfNeeded(Player sender, Player targetPlayer) {
-		if (sender == null) {
-			return;
-		}
-
-		String rawMessage = plugin.getLanguageManager().getMessage("stream.blocked-sender-message");
-		if (rawMessage == null || rawMessage.isBlank() || rawMessage.equals("stream.blocked-sender-message")) {
-			rawMessage = "Your message could not be delivered because that player is in stream mode.";
-		}
-
-		String targetName = targetPlayer != null && targetPlayer.getName() != null
-				? targetPlayer.getName()
-				: "player";
-
-		String resolved = rawMessage.replace("{player}", targetName);
-
-		try {
-			sender.sendMessage(miniMessage.deserialize(resolved));
-		} catch (Exception e) {
-			sender.sendMessage(Component.text("Your message could not be delivered because that player is in stream mode."));
-		}
+		sender.sendMessage(plugin.getLanguageManager().getFormattedMessage("stream.blocked-sender-message",
+				Map.of("player", targetPlayer.getName())));
 	}
 
 	private String extractCommandContent(String[] parts, String commandLabel) {

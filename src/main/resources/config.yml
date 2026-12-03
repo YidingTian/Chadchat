@@ -18,8 +18,10 @@
 
 # Language file to load.
 # Example:
-#   en
-#   zh-CN
+#   en_us
+#   zh_cn
+#   fr_fr
+#   de_de
 language: en_us
 
 # =========================================================
@@ -322,8 +324,8 @@ mute:
     # Whether muted players should display a special prefix.
     enabled: true
 
-    # Prefix text shown for muted players.
-    text: "[muted] "
+    # Optional custom prefix. The default comes from messages.muted-name-prefix in the language file.
+    # text: "[Custom mute label] "
 
     # Prefix mode:
     #   direct      = this plugin directly handles the displayed prefix
@@ -357,15 +359,13 @@ moderation:
     stages:
       - threshold: 5
         duration-seconds: 180
-        reason: "Auto mute: reached 5 moderation strikes"
+        # Optional custom reason. Otherwise use messages.auto-mute-reason from the language file.
 
       - threshold: 10
         duration-seconds: 600
-        reason: "Auto mute: reached 10 moderation strikes"
 
       - threshold: 15
         duration-seconds: 3600
-        reason: "Auto mute: reached 15 moderation strikes"
 
   strike-decay:
     # Gradually reduce moderation strikes over time.
@@ -516,4 +516,6 @@ ignore-system:
   enabled: true
   blocked-message-display:
     mode: "hidden" # hidden / placeholder
-    format: "<gray>[来自 {player} 的已屏蔽信息]</gray>"
+    # Leave empty to use ignore.blocked-message-display from the language file.
+    # Custom MiniMessage formats can include {player}.
+    format: ""

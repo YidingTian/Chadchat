@@ -1,6 +1,7 @@
 package basementhost.randomchad.listener;
 
 import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.lang.LanguageManager;
 import basementhost.randomchad.model.CheckResult;
 import basementhost.randomchad.model.ModerationResult;
 import basementhost.randomchad.service.HybridModerationService;
@@ -14,7 +15,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.ParsingException;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -23,13 +24,13 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 public class ChatListener implements Listener {
 
 	private final ChadchatPlugin plugin;
-	private final MiniMessage miniMessage = MiniMessage.miniMessage();
 
 	public ChatListener(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -38,7 +39,8 @@ public class ChatListener implements Listener {
 	@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
 	public void onPlayerChat(AsyncChatEvent event) {
 		UUID senderId = event.getPlayer().getUniqueId();
-		String plainMessage = PlainTextComponentSerializer.plainText().serialize(event.message());
+		Component displayMessage = event.message();
+		String plainMessage = PlainTextComponentSerializer.plainText().serialize(displayMessage);
 		Set<Audience> viewers = Set.copyOf(event.viewers());
 		ChatRenderer renderer = event.renderer();
 		event.setCancelled(true);
@@ -47,7 +49,7 @@ public class ChatListener implements Listener {
 		Runnable processMessage = () -> {
 			Player player = Bukkit.getPlayer(senderId);
 			if (player != null && player.isOnline()) {
-				processPlayerMessage(player, plainMessage, viewers, renderer);
+				processPlayerMessage(player, displayMessage, plainMessage, viewers, renderer);
 			}
 		};
 		if (event.isAsynchronous()) {
@@ -57,7 +59,8 @@ public class ChatListener implements Listener {
 		}
 	}
 
-	private void processPlayerMessage(Player player, String plainMessage, Set<Audience> viewers, ChatRenderer renderer) {
+	private void processPlayerMessage(Player player, Component displayMessage, String plainMessage,
+			Set<Audience> viewers, ChatRenderer renderer) {
 		if (isMutedAndHandle(player)) {
 			return;
 		}
@@ -67,7 +70,7 @@ public class ChatListener implements Listener {
 		}
 
 		if (plugin.getWhitelistManager().isWhitelisted(player, plainMessage)) {
-			broadcastPlayerMessage(player, plainMessage, viewers, renderer);
+			broadcastPlayerMessage(player, displayMessage, plainMessage, viewers, renderer);
 			return;
 		}
 
@@ -75,7 +78,7 @@ public class ChatListener implements Listener {
 
 		if (!hybridService.shouldUseAiPath(player, plainMessage)) {
 			ModerationResult moderationResult = hybridService.moderateLocalOnly(player, plainMessage);
-			handleModerationResult(player, plainMessage, moderationResult, viewers, renderer);
+			handleModerationResult(player, displayMessage, plainMessage, moderationResult, viewers, renderer);
 			return;
 		}
 
@@ -89,7 +92,7 @@ public class ChatListener implements Listener {
 					return;
 				}
 
-				handleModerationResult(onlinePlayer, plainMessage, moderationResult, viewers, renderer);
+				handleModerationResult(onlinePlayer, displayMessage, plainMessage, moderationResult, viewers, renderer);
 			});
 		});
 	}
@@ -120,7 +123,8 @@ public class ChatListener implements Listener {
 			}
 		} else {
 			String remainingTime = TimeUtil.formatRemainingTime(
-					plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId())
+					plugin.getMuteManager().getRemainingMuteMillis(player.getUniqueId()),
+				plugin.getLanguageManager()
 			);
 
 			if (reason != null && !reason.isEmpty()) {
@@ -163,7 +167,8 @@ public class ChatListener implements Listener {
 		return true;
 	}
 
-	private void handleModerationResult(Player player, String plainMessage, ModerationResult moderationResult, Set<Audience> viewers, ChatRenderer renderer) {
+	private void handleModerationResult(Player player, Component displayMessage, String plainMessage,
+			ModerationResult moderationResult, Set<Audience> viewers, ChatRenderer renderer) {
 		logModerationResult(player, moderationResult);
 
 		if (moderationResult.isFlagged()) {
@@ -174,11 +179,12 @@ public class ChatListener implements Listener {
 			}
 		}
 
-		String finalMessage = moderationResult.shouldReplace()
-				? moderationResult.getFinalMessage()
-				: plainMessage;
-
-		broadcastPlayerMessage(player, finalMessage, viewers, renderer);
+		if (moderationResult.shouldReplace()) {
+			String replacement = moderationResult.getFinalMessage();
+			broadcastPlayerMessage(player, Component.text(replacement), replacement, viewers, renderer);
+			return;
+		}
+		broadcastPlayerMessage(player, displayMessage, plainMessage, viewers, renderer);
 	}
 
 	private void logModerationResult(Player player, ModerationResult moderationResult) {
@@ -195,7 +201,7 @@ public class ChatListener implements Listener {
 		);
 	}
 
-	private Component buildChatLine(Player player, String message, Component translateButton) {
+	private Component buildChatLine(Player player, Component displayMessage, Component translateButton) {
 		String format = plugin.getChatFormatForPlayer(player);
 		if (format == null || format.isEmpty()) {
 			format = "{translate_button} {player_name}: {message}";
@@ -207,16 +213,14 @@ public class ChatListener implements Listener {
 		Component playerPrefixComponent = ChatTextUtil.parseColors(plugin.getPlayerPrefixForChat(player));
 		Component playerSuffixComponent = ChatTextUtil.parseColors(plugin.getPlayerSuffixForChat(player));
 		Component playerNameComponent = plugin.getDisplayNameForChat(player);
-		// Keep typed text literal while allowing the server template to supply its color.
-		Component messageComponent = Component.text(message);
-
+		// Explicit message colors take precedence over the surrounding chat format.
 		return ChatTextUtil.parseFormat(
 				format,
 				Placeholder.component("translate_button", translateButton),
 				Placeholder.component("player_prefix", playerPrefixComponent),
 				Placeholder.component("player_suffix", playerSuffixComponent),
 				Placeholder.component("player_name", playerNameComponent),
-				Placeholder.component("message", messageComponent)
+				Placeholder.component("message", displayMessage)
 		);
 	}
 
@@ -233,13 +237,13 @@ public class ChatListener implements Listener {
 				.replace("{message}", "<message>");
 	}
 
-	private void broadcastPlayerMessage(Player sender, String message, Set<Audience> viewers, ChatRenderer renderer) {
+	private void broadcastPlayerMessage(Player sender, Component displayMessage, String plainMessage,
+			Set<Audience> viewers, ChatRenderer renderer) {
 		Component customChatLine = null;
 		if (plugin.isChatDisplayEnabled()) {
-			customChatLine = buildChatLine(sender, message, buildTranslateButton(sender, message));
+			customChatLine = buildChatLine(sender, displayMessage, buildTranslateButton(sender, plainMessage));
 		}
 		Component displayName = sender.displayName();
-		Component messageComponent = Component.text(message);
 
 		// Keep the event's recipients so another plugin's visibility choices are respected.
 		for (Audience audience : viewers) {
@@ -259,7 +263,7 @@ public class ChatListener implements Listener {
 			// Disabling our layout keeps the renderer already supplied by Paper or another plugin.
 			Component chatLine = customChatLine != null
 					? customChatLine
-					: renderer.render(sender, displayName, messageComponent, audience);
+					: renderer.render(sender, displayName, displayMessage, audience);
 			audience.sendMessage(chatLine);
 		}
 	}
@@ -308,24 +312,17 @@ public class ChatListener implements Listener {
 			return null;
 		}
 
-		String format = plugin.getConfig().getString(
-				"ignore-system.blocked-message-display.format",
-				"<gray>[来自 {player} 的已屏蔽信息]</gray>"
-		);
-
-		if (format == null || format.isBlank()) {
-			format = "<gray>[来自 {player} 的已屏蔽信息]</gray>";
+		String format = plugin.getConfig().getString("ignore-system.blocked-message-display.format", "");
+		Map<String, String> values = Map.of("player", sender.getName());
+		LanguageManager lang = plugin.getLanguageManager();
+		// Old config files may still contain the previous bundled Chinese default.
+		if (format.isBlank() || format.equals("<gray>[来自 {player} 的已屏蔽信息]</gray>")) {
+			return lang.getFormattedMessage("ignore.blocked-message-display", values);
 		}
-
-		String senderName = sender.getName() == null ? "Unknown" : sender.getName();
-		String resolved = format.replace("{player}", senderName);
-
-		resolved = applyPlaceholders(viewer, resolved);
-
 		try {
-			return miniMessage.deserialize(resolved);
-		} catch (Exception e) {
-			return Component.text("[Blocked message from " + senderName + "]", NamedTextColor.GRAY);
+			return LanguageManager.format(applyPlaceholders(viewer, format), values);
+		} catch (ParsingException e) {
+			return lang.getFormattedMessage("ignore.blocked-message-display", values);
 		}
 	}
 

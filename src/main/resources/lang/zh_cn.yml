@@ -1,4 +1,6 @@
 messages:
+  muted-name-prefix: "[已禁言] "
+  auto-mute-reason: "因累计 {strikes} 次审核违规而自动禁言。"
   too-many-messages: "你在 {seconds} 秒内发送的消息过多，请稍后再试。"
   too-many-characters: "你在 {seconds} 秒内发送的字符过多，请稍后再试。"
   muted-temporary: "你已被禁言，剩余时间：{time}。"
@@ -8,6 +10,35 @@ messages:
   chat-review-warning: "§c你的消息未通过聊天规则检查。"
   auto-muted: "§c你已因累计聊天违规达到 {strikes} 次，被自动禁言。"
   staff-review-notification: "§8[§c审核§8] §7玩家: §f{player} §8| §7分类: §f{category} §8| §7分数: §f{score} §8| §7原因: §f{reason} §8| §7原文: §f{message}"
+
+chat:
+  say-format: "<light_purple>[服务器] </light_purple><white>{message}</white>"
+  me-format: "<light_purple>* {player} {message}</light_purple>"
+
+duration:
+  days-hours: "{days} 天 {hours} 小时"
+  hours-minutes: "{hours} 小时 {minutes} 分钟"
+  minutes-seconds: "{minutes} 分钟 {seconds} 秒"
+  seconds: "{seconds} 秒"
+
+moderation:
+  operators:
+    console: "控制台"
+    automatic: "自动审核"
+  categories:
+    safe: "安全"
+    profanity: "粗俗用语"
+    advertisement: "广告"
+    politics: "政治内容"
+  reasons:
+    profanity: "检测到粗俗用语。"
+    advertisement: "检测到广告内容。"
+    politics: "检测到政治内容。"
+    safe: "未检测到违规。"
+    fallback-allow: "AI 服务不可用，已按配置放行消息。"
+    fallback-block: "AI 服务不可用，已按配置拦截消息。"
+    fallback-local-unavailable: "AI 服务不可用，且没有本地审核结果。"
+    ai-result: "AI 审核结果。"
 
 command:
   no-permission: "你没有权限使用这个命令。"
@@ -51,6 +82,18 @@ placeholder:
   history-action-unmute: "解禁"
 
 translation:
+  language-option: "{code} - {name}"
+  reasons:
+    unsafe-content: "翻译服务拒绝了该内容。"
+  errors:
+    missing-key: "未配置翻译 API 密钥。"
+    no-available-key: "暂时没有可用的翻译 API 密钥。"
+    empty-response: "翻译服务返回了空白结果。"
+    http: "翻译服务返回 HTTP {status}。"
+    timeout: "翻译请求超时。"
+    network: "无法连接翻译服务。"
+    invalid-response: "翻译服务返回了无效结果。"
+    request: "无法完成翻译请求。"
   player-only: "只有玩家可以使用此命令。"
   language-usage: "用法: /chadchat translate language <语言>"
   view-usage: "用法: /chadchat translate view <message_id>"
@@ -98,6 +141,7 @@ translation-language-names:
   ko: "韩语"
   nl: "荷兰语"
 ignore:
+  blocked-message-display: "<gray>[来自 {player} 的已屏蔽消息]</gray>"
   player-only: "只有玩家可以使用此命令。"
   usage-ignore: "用法: /chadchat ignore <玩家>"
   usage-block: "用法: /chadchat block <玩家>"

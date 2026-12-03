@@ -38,7 +38,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation API key is missing",
+					plugin.getLanguageManager().getMessage("translation.errors.missing-key"),
 					false,
 					null
 			);
@@ -103,7 +103,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		return TranslationResult.failure(
 				text,
 				targetLanguage,
-				"No available translation API key",
+				plugin.getLanguageManager().getMessage("translation.errors.no-available-key"),
 				true,
 				null
 		);
@@ -114,7 +114,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation API key is missing",
+					plugin.getLanguageManager().getMessage("translation.errors.missing-key"),
 					false,
 					null
 			);
@@ -142,7 +142,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				return TranslationResult.failure(
 						text,
 						targetLanguage,
-						"Translation API returned empty text",
+						plugin.getLanguageManager().getMessage("translation.errors.empty-response"),
 						false,
 						200
 				);
@@ -178,7 +178,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation request failed with HTTP " + e.getStatusCode(),
+					plugin.getLanguageManager().getMessage("translation.errors.http", "{status}", String.valueOf(e.getStatusCode())),
 					e.isRetryable(),
 					e.getStatusCode()
 			);
@@ -187,7 +187,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation request timed out",
+					plugin.getLanguageManager().getMessage("translation.errors.timeout"),
 					true,
 					null
 			);
@@ -196,7 +196,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation network request failed",
+					plugin.getLanguageManager().getMessage("translation.errors.network"),
 					true,
 					null
 			);
@@ -205,7 +205,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation response parsing failed",
+					plugin.getLanguageManager().getMessage("translation.errors.invalid-response"),
 					false,
 					null
 			);
@@ -214,7 +214,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 			return TranslationResult.failure(
 					text,
 					targetLanguage,
-					"Translation request failed",
+					plugin.getLanguageManager().getMessage("translation.errors.request"),
 					false,
 					null
 			);

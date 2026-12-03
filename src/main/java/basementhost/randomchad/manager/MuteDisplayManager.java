@@ -23,13 +23,18 @@ public class MuteDisplayManager {
 			resetPlayerDisplay(player);
 			return;
 		}
-		String prefixText = config.getString("mute.name-prefix.text", "[muted] ");
+		String prefixText = getConfiguredPrefix(config);
 		boolean muted = plugin.getMuteManager().isMuted(player.getUniqueId());
 		if (muted) {
 			player.playerListName(Component.text(prefixText + player.getName()));
 		} else {
 			resetPlayerDisplay(player);
 		}
+	}
+	private String getConfiguredPrefix(FileConfiguration config) {
+		String override = config.getString("mute.name-prefix.text");
+		return override == null || override.equals("[muted] ")
+				? plugin.getLanguageManager().getMessage("messages.muted-name-prefix") : override;
 	}
 	public void resetPlayerDisplay(Player player) {
 		player.playerListName(Component.text(player.getName()));
@@ -49,6 +54,6 @@ public class MuteDisplayManager {
 		if (!muted) {
 			return "";
 		}
-		return config.getString("mute.name-prefix.text", "[muted] ");
+		return getConfiguredPrefix(config);
 	}
 }

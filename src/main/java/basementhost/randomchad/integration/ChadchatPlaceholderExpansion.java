@@ -78,7 +78,7 @@ public class ChadchatPlaceholderExpansion extends PlaceholderExpansion {
 			}
 
 			return TimeUtil.formatRemainingTime(
-					plugin.getMuteManager().getRemainingMuteMillis(uuid)
+					plugin.getMuteManager().getRemainingMuteMillis(uuid), lang
 			);
 		}
 
@@ -110,7 +110,7 @@ public class ChadchatPlaceholderExpansion extends PlaceholderExpansion {
 			}
 
 			String operator = plugin.getMuteManager().getOperator(uuid);
-			return (operator == null || operator.isEmpty()) ? lang.getMessage("placeholder.empty") : operator;
+			return lang.getOperatorDisplayName(operator);
 		}
 		if (params.equalsIgnoreCase("history_count")) {
 			return String.valueOf(
@@ -147,7 +147,7 @@ public class ChadchatPlaceholderExpansion extends PlaceholderExpansion {
 			}
 			Object operator = lastEntry.get("operator");
 			String operatorText = operator == null ? "" : String.valueOf(operator);
-			return operatorText.isEmpty() ? lang.getMessage("placeholder.empty") : operatorText;
+			return lang.getOperatorDisplayName(operatorText);
 		}
 
 		return null;

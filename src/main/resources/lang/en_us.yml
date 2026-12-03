@@ -1,4 +1,6 @@
 messages:
+  muted-name-prefix: "[Muted] "
+  auto-mute-reason: "Automatic mute after {strikes} moderation strikes."
   too-many-messages: "You have sent too many messages in {seconds} seconds. Please try again later."
   too-many-characters: "You have sent too many characters in {seconds} seconds. Please try again later."
   muted-temporary: "You are muted. Remaining time: {time}."
@@ -8,6 +10,35 @@ messages:
   chat-review-warning: "§cYour message did not pass chat moderation."
   auto-muted: "§cYou have been automatically muted after reaching {strikes} chat moderation strikes."
   staff-review-notification: "§8[§cReview§8] §7Player: §f{player} §8| §7Category: §f{category} §8| §7Score: §f{score} §8| §7Reason: §f{reason} §8| §7Original: §f{message}"
+
+chat:
+  say-format: "<light_purple>[Server] </light_purple><white>{message}</white>"
+  me-format: "<light_purple>* {player} {message}</light_purple>"
+
+duration:
+  days-hours: "{days}d {hours}h"
+  hours-minutes: "{hours}h {minutes}m"
+  minutes-seconds: "{minutes}m {seconds}s"
+  seconds: "{seconds}s"
+
+moderation:
+  operators:
+    console: "Console"
+    automatic: "Automatic moderation"
+  categories:
+    safe: "Safe"
+    profanity: "Profanity"
+    advertisement: "Advertising"
+    politics: "Politics"
+  reasons:
+    profanity: "Detected profanity."
+    advertisement: "Detected advertising."
+    politics: "Detected political content."
+    safe: "No violation detected."
+    fallback-allow: "The AI service was unavailable. The message was allowed by the configured policy."
+    fallback-block: "The AI service was unavailable. The message was blocked by the configured policy."
+    fallback-local-unavailable: "The AI service was unavailable and no local result was available."
+    ai-result: "AI moderation result."
 
 command:
   no-permission: "You do not have permission to use this command."
@@ -51,6 +82,18 @@ placeholder:
   history-action-unmute: "Unmuted"
 
 translation:
+  language-option: "{code} - {name}"
+  reasons:
+    unsafe-content: "The translation service rejected this content."
+  errors:
+    missing-key: "The translation API key is missing."
+    no-available-key: "No translation API key is available."
+    empty-response: "The translation service returned an empty response."
+    http: "The translation service returned HTTP {status}."
+    timeout: "The translation request timed out."
+    network: "Could not reach the translation service."
+    invalid-response: "The translation service returned an invalid response."
+    request: "The translation request could not be completed."
   player-only: "Only players can use this command."
   language-usage: "Usage: /chadchat translate language <language>"
   view-usage: "Usage: /chadchat translate view <message_id>"
@@ -99,6 +142,7 @@ translation-language-names:
   nl: "Dutch"
 
 ignore:
+  blocked-message-display: "<gray>[Blocked message from {player}]</gray>"
   player-only: "Only players can use this command."
   usage-ignore: "Usage: /chadchat ignore <player>"
   usage-block: "Usage: /chadchat block <player>"

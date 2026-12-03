@@ -1,4 +1,6 @@
 messages:
+  muted-name-prefix: "[Stumm] "
+  auto-mute-reason: "Automatische Stummschaltung nach {strikes} Verstößen gegen die Chatregeln."
   too-many-messages: "Du hast in {seconds} Sekunden zu viele Nachrichten gesendet. Bitte versuche es später erneut."
   too-many-characters: "Du hast in {seconds} Sekunden zu viele Zeichen gesendet. Bitte versuche es später erneut."
   muted-temporary: "Du bist stummgeschaltet. Verbleibende Zeit: {time}."
@@ -8,6 +10,35 @@ messages:
   chat-review-warning: "§cDeine Nachricht hat die Chatmoderation nicht bestanden."
   auto-muted: "§cDu wurdest automatisch stummgeschaltet, nachdem du {strikes} Moderationsverstöße erreicht hast."
   staff-review-notification: "§8[§cPrüfung§8] §7Spieler: §f{player} §8| §7Kategorie: §f{category} §8| §7Punktzahl: §f{score} §8| §7Grund: §f{reason} §8| §7Original: §f{message}"
+
+chat:
+  say-format: "<light_purple>[Server] </light_purple><white>{message}</white>"
+  me-format: "<light_purple>* {player} {message}</light_purple>"
+
+duration:
+  days-hours: "{days} T {hours} Std."
+  hours-minutes: "{hours} Std. {minutes} Min."
+  minutes-seconds: "{minutes} Min. {seconds} Sek."
+  seconds: "{seconds} Sek."
+
+moderation:
+  operators:
+    console: "Konsole"
+    automatic: "Automatische Moderation"
+  categories:
+    safe: "Unbedenklich"
+    profanity: "Vulgäre Sprache"
+    advertisement: "Werbung"
+    politics: "Politik"
+  reasons:
+    profanity: "Vulgäre Sprache wurde erkannt."
+    advertisement: "Werbung wurde erkannt."
+    politics: "Politische Inhalte wurden erkannt."
+    safe: "Kein Verstoß festgestellt."
+    fallback-allow: "Der KI-Dienst war nicht verfügbar. Die Nachricht wurde gemäß der eingestellten Regel zugelassen."
+    fallback-block: "Der KI-Dienst war nicht verfügbar. Die Nachricht wurde gemäß der eingestellten Regel blockiert."
+    fallback-local-unavailable: "Der KI-Dienst war nicht verfügbar, und es lag kein lokales Ergebnis vor."
+    ai-result: "Ergebnis der KI-Moderation."
 
 command:
   no-permission: "Du hast keine Berechtigung, diesen Befehl zu verwenden."
@@ -51,6 +82,19 @@ placeholder:
   history-action-unmute: "Entstummt"
 
 translation:
+  language-option: "{code} – {name}"
+  reasons:
+    unsafe-content: "Der Übersetzungsdienst hat diesen Inhalt abgelehnt."
+  errors:
+    missing-key: "Der API-Schlüssel für die Übersetzung fehlt."
+    no-available-key: "Kein API-Schlüssel für die Übersetzung verfügbar."
+    empty-response: "Der Übersetzungsdienst hat eine leere Antwort zurückgegeben."
+    http: "Der Übersetzungsdienst meldet HTTP {status}."
+    timeout: "Zeitüberschreitung bei der Übersetzung."
+    network: "Der Übersetzungsdienst ist nicht erreichbar."
+    invalid-response: "Der Übersetzungsdienst hat eine ungültige Antwort zurückgegeben."
+    request: "Die Übersetzungsanfrage konnte nicht abgeschlossen werden."
+  untranslatable: "Diese Nachricht kann nicht übersetzt werden ({reason})."
   player-only: "Nur Spieler können diesen Befehl verwenden."
   language-usage: "Verwendung: /chadchat translate language <sprache>"
   view-usage: "Verwendung: /chadchat translate view <message_id>"
@@ -96,7 +140,15 @@ translation-language-names:
   ar: "Arabisch"
   ko: "Koreanisch"
   nl: "Dutch"
+stream:
+  player-only: "Nur Spieler können diesen Befehl verwenden."
+  no-permission: "Du hast keine Berechtigung für diesen Befehl."
+  enabled: "Stream-Modus aktiviert. Nachrichten anderer Spieler werden ausgeblendet."
+  disabled: "Stream-Modus deaktiviert. Nachrichten anderer Spieler werden wieder angezeigt."
+  blocked-sender-message: "<red>Die Nachricht konnte nicht zugestellt werden, weil der Spieler im Stream-Modus ist.</red>"
+
 ignore:
+  blocked-message-display: "<gray>[Ausgeblendete Nachricht von {player}]</gray>"
   player-only: "Nur Spieler können diesen Befehl verwenden."
   usage-ignore: "Verwendung: /chadchat ignore <spieler>"
   usage-block: "Verwendung: /chadchat block <spieler>"

@@ -1,4 +1,6 @@
 messages:
+  muted-name-prefix: "[Muet] "
+  auto-mute-reason: "Silence automatique après {strikes} infractions aux règles du chat."
   too-many-messages: "Vous avez envoyé trop de messages en {seconds} secondes. Veuillez réessayer plus tard."
   too-many-characters: "Vous avez envoyé trop de caractères en {seconds} secondes. Veuillez réessayer plus tard."
   muted-temporary: "Vous êtes muet. Temps restant : {time}."
@@ -8,6 +10,35 @@ messages:
   chat-review-warning: "§cVotre message n'a pas passé la modération du chat."
   auto-muted: "§cVous avez été automatiquement réduit au silence après avoir atteint {strikes} infractions de modération."
   staff-review-notification: "§8[§cVérification§8] §7Joueur : §f{player} §8| §7Catégorie : §f{category} §8| §7Score : §f{score} §8| §7Raison : §f{reason} §8| §7Original : §f{message}"
+
+chat:
+  say-format: "<light_purple>[Serveur] </light_purple><white>{message}</white>"
+  me-format: "<light_purple>* {player} {message}</light_purple>"
+
+duration:
+  days-hours: "{days} j {hours} h"
+  hours-minutes: "{hours} h {minutes} min"
+  minutes-seconds: "{minutes} min {seconds} s"
+  seconds: "{seconds} s"
+
+moderation:
+  operators:
+    console: "Console"
+    automatic: "Modération automatique"
+  categories:
+    safe: "Acceptable"
+    profanity: "Grossièretés"
+    advertisement: "Publicité"
+    politics: "Politique"
+  reasons:
+    profanity: "Des grossièretés ont été détectées."
+    advertisement: "De la publicité a été détectée."
+    politics: "Du contenu politique a été détecté."
+    safe: "Aucune infraction détectée."
+    fallback-allow: "Le service d’IA était indisponible. Le message a été autorisé selon la règle configurée."
+    fallback-block: "Le service d’IA était indisponible. Le message a été bloqué selon la règle configurée."
+    fallback-local-unavailable: "Le service d’IA était indisponible et aucun résultat local n’était disponible."
+    ai-result: "Résultat de la modération par IA."
 
 command:
   no-permission: "Vous n'avez pas la permission d'utiliser cette commande."
@@ -51,6 +82,19 @@ placeholder:
   history-action-unmute: "Démute"
 
 translation:
+  language-option: "{code} – {name}"
+  reasons:
+    unsafe-content: "Le service de traduction a refusé ce contenu."
+  errors:
+    missing-key: "La clé API de traduction est manquante."
+    no-available-key: "Aucune clé API de traduction n’est disponible."
+    empty-response: "Le service de traduction a renvoyé une réponse vide."
+    http: "Le service de traduction a renvoyé le code HTTP {status}."
+    timeout: "Le délai d’attente de la traduction est dépassé."
+    network: "Impossible de joindre le service de traduction."
+    invalid-response: "Le service de traduction a renvoyé une réponse invalide."
+    request: "La demande de traduction n’a pas pu aboutir."
+  untranslatable: "Ce message ne peut pas être traduit ({reason})."
   player-only: "Seuls les joueurs peuvent utiliser cette commande."
   language-usage: "Utilisation : /chadchat translate language <langue>"
   view-usage: "Utilisation : /chadchat translate view <message_id>"
@@ -96,7 +140,15 @@ translation-language-names:
   ar: "Arabe"
   ko: "Coréen"
   nl: "Dutch"
+stream:
+  player-only: "Seuls les joueurs peuvent utiliser cette commande."
+  no-permission: "Vous n’avez pas la permission d’utiliser cette commande."
+  enabled: "Mode diffusion activé. Les messages des autres joueurs seront masqués."
+  disabled: "Mode diffusion désactivé. Les messages des autres joueurs seront de nouveau visibles."
+  blocked-sender-message: "<red>Le message n’a pas été transmis, car ce joueur est en mode diffusion.</red>"
+
 ignore:
+  blocked-message-display: "<gray>[Message masqué de {player}]</gray>"
   player-only: "Seuls les joueurs peuvent utiliser cette commande."
   usage-ignore: "Utilisation : /chadchat ignore <joueur>"
   usage-block: "Utilisation : /chadchat block <joueur>"

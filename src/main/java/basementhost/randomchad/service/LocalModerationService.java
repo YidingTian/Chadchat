@@ -51,7 +51,7 @@ public class LocalModerationService implements ModerationService {
 					true,
 					ModerationCategory.PROFANITY,
 					90,
-					"Detected profanity",
+					plugin.getLanguageManager().getMessage("moderation.reasons.profanity"),
 					message,
 					normalizedWithSpaces,
 					"***"
@@ -64,7 +64,7 @@ public class LocalModerationService implements ModerationService {
 					true,
 					ModerationCategory.ADVERTISEMENT,
 					85,
-					"Detected advertisement-related content",
+					plugin.getLanguageManager().getMessage("moderation.reasons.advertisement"),
 					message,
 					normalizedWithSpaces,
 					"***"
@@ -77,7 +77,7 @@ public class LocalModerationService implements ModerationService {
 					true,
 					ModerationCategory.POLITICS,
 					85,
-					"Detected political content",
+					plugin.getLanguageManager().getMessage("moderation.reasons.politics"),
 					message,
 					normalizedWithSpaces,
 					"***"
@@ -89,7 +89,7 @@ public class LocalModerationService implements ModerationService {
 				false,
 				ModerationCategory.SAFE,
 				0,
-				"Message is safe",
+				plugin.getLanguageManager().getMessage("moderation.reasons.safe"),
 				message,
 				normalizedWithSpaces,
 				message

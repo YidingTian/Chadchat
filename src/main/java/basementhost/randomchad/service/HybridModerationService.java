@@ -139,7 +139,7 @@ public class HybridModerationService implements ModerationService {
 					false,
 					ModerationCategory.SAFE,
 					0,
-					"AI moderation failed, fallback=ALLOW",
+					plugin.getLanguageManager().getMessage("moderation.reasons.fallback-allow"),
 					message,
 					message,
 					message
@@ -152,7 +152,7 @@ public class HybridModerationService implements ModerationService {
 					true,
 					ModerationCategory.ADVERTISEMENT,
 					100,
-					"AI moderation failed, fallback=BLOCK",
+					plugin.getLanguageManager().getMessage("moderation.reasons.fallback-block"),
 					message,
 					message,
 					"***"
@@ -168,7 +168,7 @@ public class HybridModerationService implements ModerationService {
 				false,
 				ModerationCategory.SAFE,
 				0,
-				"AI moderation failed, fallback=LOCAL but no local result available",
+				plugin.getLanguageManager().getMessage("moderation.reasons.fallback-local-unavailable"),
 				message,
 				message,
 				message
