@@ -164,3 +164,17 @@ ignore:
   list-header: "Ignorierte Spieler ({count}):"
   list-entry: "- {player}"
   blocked-sender-message: "Deine Nachricht konnte nicht zugestellt werden, weil dieser Spieler dich ignoriert."
+
+cross-server:
+  storage-unavailable: "Der serverübergreifende Speicher ist nicht verfügbar. Versuche es später erneut."
+  inactive: "Die Synchronisierung ist inaktiv. Prüfe config.yml und starte den Server neu."
+  status: "Synchronisierung: {state} | Hauptserver: {leader} | Datenbankversion: {head} | Angewandte Version: {applied}"
+  published: "Version {version} der gemeinsamen Konfiguration wurde veröffentlicht."
+  rejected: "Der Vorgang wurde abgelehnt. {reason}"
+  usage: "Verwendung: /chadchat sync <status|publish|rollback <Version>>"
+  reload-invalid: "config.yml konnte nicht geladen werden. Die vorherige Konfiguration bleibt aktiv."
+  state:
+    starting: "Verbindung wird hergestellt"
+    connected: "verbunden"
+    offline: "offline"
+    rejected: "Konfiguration abgelehnt"

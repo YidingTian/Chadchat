@@ -164,3 +164,17 @@ stream:
   enabled: "直播模式已开启，你现在将看不到其他玩家的聊天。"
   disabled: "直播模式已关闭，你现在可以再次看到其他玩家的聊天。"
   blocked-sender-message: "<red>你的消息未能送达，因为该玩家当前处于直播模式。</red>"
+
+cross-server:
+  storage-unavailable: "跨服存储暂不可用，请稍后重试。"
+  inactive: "跨服同步尚未启用。请检查 config.yml 后重启服务器。"
+  status: "同步状态 {state} ｜ 基准服 {leader} ｜ 数据库版本 {head} ｜ 已应用版本 {applied}"
+  published: "已发布共享配置版本 {version}。"
+  rejected: "操作被拒绝。{reason}"
+  usage: "用法 /chadchat sync <status|publish|rollback <版本>>"
+  reload-invalid: "config.yml 加载失败，当前继续使用上一份配置。"
+  state:
+    starting: "正在连接"
+    connected: "已连接"
+    offline: "已断线"
+    rejected: "拒绝快照"

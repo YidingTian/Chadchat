@@ -1,3 +1,28 @@
+# Database connection stays local to this server.
+mysql_settings:
+  host: ""
+  port: 3306
+  database: ""
+  user: ""
+  password: ""
+  # Use verify-full for a remote server with a trusted certificate.
+  ssl-mode: "disable"
+
+cross-server:
+  enabled: true
+  # Leave host, database and user blank to use local YAML storage.
+  # The group is case-sensitive. Give each server in a group a unique ID.
+  server-group: ""
+  server-id: ""
+  # auto can publish. follower only receives snapshots.
+  role: "auto"
+  priority: 0
+  poll-interval-seconds: 5
+  # Enable on the one server with the authoritative legacy YAML files for the first migration.
+  # Start it and wait for the import before starting the other servers.
+  import-legacy-data: false
+  # Restart after editing mysql_settings or cross-server options.
+
 # =========================================================
 # Chadchat main configuration
 # =========================================================

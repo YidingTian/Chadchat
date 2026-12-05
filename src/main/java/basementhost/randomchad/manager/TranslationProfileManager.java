@@ -2,13 +2,21 @@ package basementhost.randomchad.manager;
 
 import basementhost.randomchad.ChadchatPlugin;
 import basementhost.randomchad.model.TranslationProfile;
+import basementhost.randomchad.storage.TranslationProfileStore;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
+import java.sql.SQLException;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -20,104 +28,131 @@ public class TranslationProfileManager {
 	private final ChadchatPlugin plugin;
 	private final File profilesFolder;
 
-	public TranslationProfileManager(ChadchatPlugin plugin) {
+	private final TranslationProfileStore store;
+	private final boolean sharedRequired;
+	private final ThreadPoolExecutor worker;
+
+	public TranslationProfileManager(ChadchatPlugin plugin, TranslationProfileStore store, boolean sharedRequired) {
 		this.plugin = plugin;
 		this.profilesFolder = new File(plugin.getDataFolder(), "translation-profiles");
+		this.store = store;
+		this.sharedRequired = sharedRequired;
+		this.worker = store == null ? null : new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS,
+				new ArrayBlockingQueue<>(128), task -> {
+					Thread thread = new Thread(task, "ChadChat-translation-storage");
+					thread.setDaemon(true);
+					return thread;
+				});
 		createProfilesFolder();
 	}
 
-	public TranslationProfile loadOrCreateProfile(UUID uuid) {
-		File file = getProfileFile(uuid);
-
-		if (!file.exists()) {
-			TranslationProfile profile = createDefaultProfile(uuid);
+	public <T> void edit(UUID uuid, Player player, Function<TranslationProfile, T> operation,
+						 Consumer<T> complete, Runnable failed) {
+		QuotaGroup refillGroup = isQuotaSystemEnabled() ? getHighestPriorityGroup(player) : null;
+		Function<TranslationProfile, T> mutation = profile -> {
 			applyInitialQuotaIfNeeded(profile);
-			saveProfile(profile);
-			return profile;
-		}
-
-		FileConfiguration config = YamlConfiguration.loadConfiguration(file);
-
-		String uuidString = config.getString("uuid", uuid.toString());
-		String targetLanguage = config.getString("target-language", getDefaultLanguage());
-
-		int remainingQuota;
-		if (config.contains("remaining-quota")) {
-			remainingQuota = Math.max(0, config.getInt("remaining-quota", 0));
-		} else {
-			remainingQuota = getFirstJoinAmount();
-		}
-
-		boolean receivedInitialQuota;
-		if (config.contains("received-initial-quota")) {
-			receivedInitialQuota = config.getBoolean("received-initial-quota", false);
-		} else {
-			receivedInitialQuota = true;
-		}
-
-		long lastRefillTimestamp;
-		if (config.contains("last-refill-timestamp")) {
-			lastRefillTimestamp = Math.max(0L, config.getLong("last-refill-timestamp", System.currentTimeMillis()));
-		} else {
-			lastRefillTimestamp = System.currentTimeMillis();
-		}
-
-		UUID profileUuid;
-		try {
-			profileUuid = UUID.fromString(uuidString);
-		} catch (IllegalArgumentException e) {
-			profileUuid = uuid;
-			plugin.getLogger().warning("Invalid UUID in translation profile " + file.getName() + ", falling back to requested UUID.");
-		}
-
-		TranslationProfile profile = new TranslationProfile(
-				profileUuid,
-				targetLanguage,
-				remainingQuota,
-				receivedInitialQuota,
-				lastRefillTimestamp
-		);
-
-		applyInitialQuotaIfNeeded(profile);
-		saveProfile(profile);
-		return profile;
-	}
-
-	public void saveProfile(TranslationProfile profile) {
-		if (profile == null) {
+			refillQuotaIfNeeded(refillGroup, profile);
+			return operation.apply(profile);
+		};
+		if (store == null) {
+			if (sharedRequired) {
+				failed.run();
+				return;
+			}
+			T result;
+			try {
+				TranslationProfile profile = readLegacyProfile(uuid);
+				result = mutation.apply(profile);
+				saveLocalProfile(profile);
+			} catch (IOException | IllegalStateException e) {
+				failed.run();
+				return;
+			}
+			complete.accept(result);
 			return;
 		}
+		try {
+			worker.execute(() -> {
+				try {
+					T result = store.edit(uuid, () -> readLegacyProfile(uuid), mutation);
+					onMain(() -> complete.accept(result));
+				} catch (SQLException | IllegalStateException e) {
+					onMain(failed);
+				}
+			});
+		} catch (RejectedExecutionException e) {
+			failed.run();
+		}
+	}
 
-		File file = getProfileFile(profile.getUuid());
-		FileConfiguration config = new YamlConfiguration();
+	private void onMain(Runnable task) {
+		if (plugin.isEnabled() && !worker.isShutdown()) {
+			plugin.getServer().getScheduler().runTask(plugin, task);
+		}
+	}
 
+	public void importLegacy() {
+		if (worker == null) {
+			return;
+		}
+		worker.execute(() -> {
+			File[] files = profilesFolder.listFiles(file -> file.isFile() && file.getName().endsWith(".yml"));
+			if (files == null) {
+				return;
+			}
+			int failures = 0;
+			for (File file : files) {
+				if (worker.isShutdown()) {
+					return;
+				}
+				try {
+					String filename = file.getName();
+					UUID uuid = UUID.fromString(filename.substring(0, filename.length() - 4));
+					store.edit(uuid, () -> readLegacyProfile(uuid), profile -> null);
+				} catch (IllegalArgumentException | IllegalStateException e) {
+					failures++;
+				} catch (SQLException e) {
+					plugin.getLogger().warning("ChadChat translation profile import paused after a database error. Restart to retry.");
+					return;
+				}
+			}
+			plugin.getLogger().info("ChadChat legacy translation profiles checked. Invalid files: " + failures + ".");
+		});
+	}
+
+	public void close() {
+		if (worker != null) {
+			worker.shutdownNow();
+		}
+	}
+
+	private TranslationProfile readLegacyProfile(UUID uuid) {
+		File file = getProfileFile(uuid);
+		if (!file.isFile()) {
+			return createDefaultProfile(uuid);
+		}
+
+		YamlConfiguration config = new YamlConfiguration();
+		try {
+			config.load(file);
+		} catch (IOException | InvalidConfigurationException e) {
+			throw new IllegalStateException("Could not read translation profile", e);
+		}
+		String language = config.getString("target-language", getDefaultLanguage());
+		int quota = Math.max(0, config.getInt("remaining-quota", getFirstJoinAmount()));
+		boolean initialized = config.getBoolean("received-initial-quota", true);
+		long refill = Math.max(0L, config.getLong("last-refill-timestamp", System.currentTimeMillis()));
+		return new TranslationProfile(uuid, language, quota, initialized, refill);
+	}
+
+	private void saveLocalProfile(TranslationProfile profile) throws IOException {
+		YamlConfiguration config = new YamlConfiguration();
 		config.set("uuid", profile.getUuid().toString());
 		config.set("target-language", profile.getTargetLanguage());
 		config.set("remaining-quota", profile.getRemainingQuota());
 		config.set("received-initial-quota", profile.hasReceivedInitialQuota());
 		config.set("last-refill-timestamp", profile.getLastRefillTimestamp());
-
-		try {
-			config.save(file);
-		} catch (IOException e) {
-			plugin.getLogger().warning("Failed to save translation profile for " + profile.getUuid() + ": " + e.getMessage());
-		}
-	}
-
-	public boolean isSupportedLanguage(String languageCode) {
-		if (languageCode == null || languageCode.isBlank()) {
-			return false;
-		}
-
-		List<String> supportedLanguages = plugin.getConfig().getStringList("translation.supported-languages");
-		Set<String> normalized = new HashSet<>();
-		for (String language : supportedLanguages) {
-			if (language != null && !language.isBlank()) {
-				normalized.add(language.trim().toLowerCase());
-			}
-		}
-
-		return normalized.contains(languageCode.trim().toLowerCase());
+		config.save(getProfileFile(profile.getUuid()));
 	}
 
 	public String getDefaultLanguage() {
@@ -164,7 +199,7 @@ public class TranslationProfileManager {
 		}
 
 		int initialAmount = Math.max(0, getFirstJoinAmount());
-		profile.setRemainingQuota(profile.getRemainingQuota() + initialAmount);
+		profile.setRemainingQuota((int) Math.min(Integer.MAX_VALUE, (long) profile.getRemainingQuota() + initialAmount));
 		profile.setReceivedInitialQuota(true);
 
 		if (profile.getLastRefillTimestamp() <= 0L) {
@@ -174,31 +209,7 @@ public class TranslationProfileManager {
 		return true;
 	}
 
-	public boolean refillQuotaIfNeeded(Player player) {
-		if (player == null) {
-			return false;
-		}
-
-		TranslationProfile profile = loadOrCreateProfile(player.getUniqueId());
-		boolean changed = refillQuotaIfNeeded(player, profile);
-
-		if (changed) {
-			saveProfile(profile);
-		}
-
-		return changed;
-	}
-
-	public boolean refillQuotaIfNeeded(Player player, TranslationProfile profile) {
-		if (player == null || profile == null) {
-			return false;
-		}
-
-		if (!isQuotaSystemEnabled()) {
-			return false;
-		}
-
-		QuotaGroup matchedGroup = getHighestPriorityGroup(player);
+	private boolean refillQuotaIfNeeded(QuotaGroup matchedGroup, TranslationProfile profile) {
 		if (matchedGroup == null) {
 			return false;
 		}
@@ -234,15 +245,10 @@ public class TranslationProfileManager {
 			return false;
 		}
 
-		long totalToAddLong = cycles * (long) Math.max(0, matchedGroup.getRefillAmount());
-		int totalToAdd;
-		if (totalToAddLong > Integer.MAX_VALUE) {
-			totalToAdd = Integer.MAX_VALUE;
-		} else {
-			totalToAdd = (int) totalToAddLong;
-		}
-
-		int newQuota = Math.min(maxQuota, currentQuota + totalToAdd);
+		long refillAmount = Math.max(0, matchedGroup.getRefillAmount());
+		long needed = maxQuota - currentQuota;
+		long increase = Math.min(cycles, needed) * refillAmount;
+		int newQuota = (int) Math.min(maxQuota, currentQuota + increase);
 		if (newQuota == currentQuota) {
 			profile.setLastRefillTimestamp(lastRefill + (cycles * intervalMillis));
 			return true;
@@ -277,39 +283,6 @@ public class TranslationProfileManager {
 			return 0;
 		}
 		return Math.max(0, group.getMaxQuota());
-	}
-
-	public boolean addQuota(UUID uuid, int amount) {
-		if (uuid == null || amount < 0) {
-			return false;
-		}
-
-		TranslationProfile profile = loadOrCreateProfile(uuid);
-		profile.setRemainingQuota(profile.getRemainingQuota() + amount);
-		saveProfile(profile);
-		return true;
-	}
-
-	public boolean reduceQuota(UUID uuid, int amount) {
-		if (uuid == null || amount < 0) {
-			return false;
-		}
-
-		TranslationProfile profile = loadOrCreateProfile(uuid);
-		profile.setRemainingQuota(Math.max(0, profile.getRemainingQuota() - amount));
-		saveProfile(profile);
-		return true;
-	}
-
-	public boolean setQuota(UUID uuid, int amount) {
-		if (uuid == null || amount < 0) {
-			return false;
-		}
-
-		TranslationProfile profile = loadOrCreateProfile(uuid);
-		profile.setRemainingQuota(amount);
-		saveProfile(profile);
-		return true;
 	}
 
 	private TranslationProfile createDefaultProfile(UUID uuid) {

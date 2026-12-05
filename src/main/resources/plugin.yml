@@ -1,16 +1,18 @@
 name: Chadchat
-version: 0.8.5
+version: 0.9.0
 main: basementhost.randomchad.ChadchatPlugin
 # Minimum supported server version; keep this lower than the compilation target.
 api-version: '26.1.2'
 description: Chat moderation, mute, ignore/block, history, whitelist, and translation plugin with rate limiting, quota management, and AI/local filtering
 author: Random_Chad
 softdepend: [PlaceholderAPI]
+libraries:
+  - org.mariadb.jdbc:mariadb-java-client:3.5.7
 
 commands:
   chadchat:
     description: Main command for Chadchat
-    usage: /chadchat <reload|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|stream|translate|quota>
+    usage: /chadchat <reload|sync|mute|unmute|status|history|ignore|block|unignore|unblock|ignorelist|stream|translate|quota>
 
 permissions:
   chadchat.admin:

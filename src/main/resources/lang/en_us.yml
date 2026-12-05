@@ -165,3 +165,17 @@ stream:
   enabled: "Stream mode enabled. You will now hide chat from other players."
   disabled: "Stream mode disabled. You can now see chat from other players again."
   blocked-sender-message: "<red>Your message could not be delivered because that player is in stream mode.</red>"
+
+cross-server:
+  storage-unavailable: "Cross-server storage is unavailable. Please try again later."
+  inactive: "Cross-server sync is inactive. Check config.yml and restart the server."
+  status: "Sync: {state} | Leader: {leader} | Database version: {head} | Applied version: {applied}"
+  published: "Published shared configuration version {version}."
+  rejected: "The operation was rejected. {reason}"
+  usage: "Usage: /chadchat sync <status|publish|rollback <version>>"
+  reload-invalid: "Could not load config.yml. The previous configuration is still active."
+  state:
+    starting: "starting"
+    connected: "connected"
+    offline: "offline"
+    rejected: "snapshot rejected"

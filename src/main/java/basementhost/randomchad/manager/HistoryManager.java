@@ -1,6 +1,7 @@
 package basementhost.randomchad.manager;
 
 import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.storage.PlayerModerationStore.History;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
@@ -52,7 +53,7 @@ public class HistoryManager {
 			historyList.add(converted);
 		}
 		Map<String, Object> newEntry = new LinkedHashMap<>();
-		newEntry.put("time", getCurrentTimeString());
+		newEntry.put("time", currentTimeString());
 		newEntry.put("action", action);
 		newEntry.put("targetName", targetName);
 		newEntry.put("targetUuid", targetUuid.toString());
@@ -64,12 +65,35 @@ public class HistoryManager {
 		saveHistoryFile();
 	}
 
-	private String getCurrentTimeString() {
+	public String currentTimeString() {
 		SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
 		return format.format(new Date());
 	}
 
+	public List<History> legacyHistory() {
+		List<History> result = new ArrayList<>();
+		for (Map<?, ?> entry : historyConfig.getMapList("history")) {
+			try {
+				result.add(new History(text(entry, "time"), text(entry, "action"),
+						UUID.fromString(text(entry, "targetUuid")), text(entry, "targetName"),
+						text(entry, "duration"), text(entry, "reason"), text(entry, "operator")));
+			} catch (IllegalArgumentException e) {
+				plugin.getLogger().warning("Skipped invalid UUID in history.yml.");
+			}
+		}
+		return List.copyOf(result);
+	}
+
+	private static String text(Map<?, ?> entry, String key) {
+		return Objects.toString(entry.get(key), "");
+	}
+
 	public List<Map<String, Object>> getHistoryByPlayerName(String playerName) {
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			return snapshot.history().stream().filter(entry -> entry.name().equalsIgnoreCase(playerName))
+					.map(History::values).toList();
+		}
 		List<Map<?, ?>> rawList = historyConfig.getMapList("history");
 		List<Map<String, Object>> result = new ArrayList<>();
 		for (Map<?, ?> entry : rawList) {

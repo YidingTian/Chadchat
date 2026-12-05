@@ -155,17 +155,18 @@ public class IgnoreManager {
 		return removed;
 	}
 
+	public synchronized Map<UUID, Set<UUID>> legacyIgnores() {
+		Map<UUID, Set<UUID>> copy = new HashMap<>();
+		ignoredTargetsByOwner.forEach((uuid, targets) -> copy.put(uuid, Set.copyOf(targets)));
+		return Map.copyOf(copy);
+	}
+
 	public synchronized boolean isIgnoring(UUID ownerUuid, UUID targetUuid) {
 		if (ownerUuid == null || targetUuid == null) {
 			return false;
 		}
 
-		Set<UUID> ignoredSet = ignoredTargetsByOwner.get(ownerUuid);
-		if (ignoredSet == null || ignoredSet.isEmpty()) {
-			return false;
-		}
-
-		return ignoredSet.contains(targetUuid);
+		return getIgnoredPlayers(ownerUuid).contains(targetUuid);
 	}
 
 	public synchronized Set<UUID> getIgnoredPlayers(UUID ownerUuid) {
@@ -173,6 +174,10 @@ public class IgnoreManager {
 			return Collections.emptySet();
 		}
 
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			return snapshot.ignores().getOrDefault(ownerUuid, Set.of());
+		}
 		Set<UUID> ignoredSet = ignoredTargetsByOwner.get(ownerUuid);
 		if (ignoredSet == null || ignoredSet.isEmpty()) {
 			return Collections.emptySet();

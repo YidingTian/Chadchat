@@ -26,25 +26,40 @@ import basementhost.randomchad.manager.WhitelistManager;
 import basementhost.randomchad.manager.WordListManager;
 import basementhost.randomchad.model.AutoMuteStage;
 import basementhost.randomchad.service.AiModerationService;
+import basementhost.randomchad.service.ConfigSyncService;
 import basementhost.randomchad.service.HybridModerationService;
 import basementhost.randomchad.service.LocalModerationService;
 import basementhost.randomchad.service.ModerationService;
 import basementhost.randomchad.service.NoopAiModerationService;
+import basementhost.randomchad.service.PlayerModerationStorage;
 import basementhost.randomchad.service.OpenAiCompatibleModerationService;
 import basementhost.randomchad.service.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.service.TranslationService;
+import basementhost.randomchad.storage.ConfigSyncStore;
+import basementhost.randomchad.storage.MariaDb;
+import basementhost.randomchad.storage.PlayerModerationStore;
+import basementhost.randomchad.storage.SharedConfig;
+import basementhost.randomchad.storage.TranslationProfileStore;
 import basementhost.randomchad.task.MuteRefreshTask;
 import basementhost.randomchad.util.ChatTextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.function.Consumer;
 
 public final class ChadchatPlugin extends JavaPlugin {
 	private ChatRateLimiter chatRateLimiter;
@@ -56,7 +71,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private ModerationService moderationService;
 	private ModerationLogManager moderationLogManager;
 	private ModerationStrikeManager moderationStrikeManager;
-	private List<AutoMuteStage> autoMuteStages;
+	private volatile List<AutoMuteStage> autoMuteStages;
 	private WordListManager wordListManager;
 	private BukkitTask strikeDecayTask;
 	private ModerationActionHandler moderationActionHandler;
@@ -70,11 +85,30 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private ModerationApiKeyManager moderationApiKeyManager;
 	private IgnoreManager ignoreManager;
 	private StreamModeManager streamModeManager;
+	private YamlConfiguration localConfig;
+	private YamlConfiguration defaults;
+	private volatile FileConfiguration effectiveConfig;
+	private ConfigSyncService configSyncService;
+	private TranslationProfileStore translationProfileStore;
+	private boolean sharedStorageRequired;
+	private PlayerModerationStorage playerModerationStorage;
 
 	@Override
 	public void onEnable() {
 		getLogger().info("[Chadchat] Loaded！");
 		saveDefaultConfig();
+		try (var resource = getResource("config.yml")) {
+			defaults = YamlConfiguration.loadConfiguration(new InputStreamReader(resource, StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			throw new IllegalStateException("Could not load bundled ChadChat config", e);
+		}
+		boolean validLocal = reloadLocalConfiguration();
+		if (validLocal) {
+			initializeCrossServerStorage();
+		} else {
+			effectiveConfig = defaults;
+			sharedStorageRequired = true;
+		}
 
 		languageManager = new LanguageManager(this);
 		languageManager.loadLanguage();
@@ -118,11 +152,29 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		muteDisplayManager.refreshAllOnlinePlayers();
 		restartMuteRefreshTask();
+		if (configSyncService != null) {
+			configSyncService.start();
+			boolean importLegacy = localConfig.getBoolean("cross-server.import-legacy-data", false);
+			playerModerationStorage.start(importLegacy ? new PlayerModerationStore.Snapshot(0,
+					muteManager.legacyMutes(), ignoreManager.legacyIgnores(), historyManager.legacyHistory()) : null);
+			if (importLegacy) {
+				translationProfileManager.importLegacy();
+			}
+		}
 		getLogger().info("[Chadchat] Plugin enabled！");
 	}
 
 	@Override
 	public void onDisable() {
+		if (configSyncService != null) {
+			configSyncService.close();
+		}
+		if (translationProfileManager != null) {
+			translationProfileManager.close();
+		}
+		if (playerModerationStorage != null) {
+			playerModerationStorage.close();
+		}
 		if (ignoreManager != null) {
 			ignoreManager.save();
 		}
@@ -138,8 +190,128 @@ public final class ChadchatPlugin extends JavaPlugin {
 		getLogger().info("[Chadchat] Plugin Disabled！");
 	}
 
+	@Override
+	public FileConfiguration getConfig() {
+		FileConfiguration config = effectiveConfig;
+		return config == null ? super.getConfig() : config;
+	}
+
+	public boolean reloadLocalConfiguration() {
+		try {
+			var config = SharedConfig.parse(Files.readString(getDataFolder().toPath().resolve("config.yml")));
+			config.setDefaults(defaults);
+			if (configSyncService != null) {
+				configSyncService.useLocalConfig(config);
+			}
+			FileConfiguration next = configSyncService == null ? config : configSyncService.effectiveConfig(config);
+			localConfig = config;
+			effectiveConfig = next;
+			return true;
+		} catch (IOException | IllegalArgumentException e) {
+			getLogger().warning("Could not reload ChadChat config.yml. Retaining previous settings.");
+			return false;
+		}
+	}
+
+	public void applySharedConfiguration() {
+		effectiveConfig = configSyncService.effectiveConfig(localConfig);
+		reloadModerationSettings();
+	}
+
+	public ConfigSyncService getConfigSyncService() {
+		return configSyncService;
+	}
+
+	public PlayerModerationStore.Snapshot getSharedModeration() {
+		return playerModerationStorage == null ? null : playerModerationStorage.snapshot();
+	}
+
+	public void updateIgnore(UUID owner, UUID target, boolean ignored, Consumer<Boolean> complete, Runnable failed) {
+		if (playerModerationStorage != null) {
+			playerModerationStorage.setIgnored(owner, target, ignored, complete, failed);
+		} else if (sharedStorageRequired) {
+			failed.run();
+		} else {
+			complete.accept(ignored ? ignoreManager.ignorePlayer(owner, target) : ignoreManager.unignorePlayer(owner, target));
+		}
+	}
+
+	public void updateMute(UUID uuid, String name, PlayerModerationStore.Mute mute, String duration,
+						   String operator, boolean automatic, Consumer<Boolean> complete, Runnable failed) {
+		String action = mute == null ? "unmute" : "mute";
+		String reason = mute == null ? "" : mute.reason();
+		if (playerModerationStorage != null) {
+			var history = automatic ? null : new PlayerModerationStore.History(
+					historyManager.currentTimeString(), action, uuid, name, duration, reason, operator);
+			playerModerationStorage.setMute(uuid, mute, history, automatic, complete, failed);
+		} else if (sharedStorageRequired) {
+			failed.run();
+		} else {
+			if (mute == null) {
+				if (!muteManager.isMuted(uuid)) {
+					complete.accept(false);
+					return;
+				}
+				muteManager.unmutePlayer(uuid);
+			} else {
+				muteManager.mutePlayer(uuid, name, mute.until(), reason, operator);
+			}
+			if (!automatic) {
+				historyManager.addHistory(action, name, uuid, duration, reason, operator);
+			}
+			complete.accept(true);
+		}
+	}
+
+	private void initializeCrossServerStorage() {
+		if (!localConfig.getBoolean("cross-server.enabled", true)) {
+			return;
+		}
+		String host = localConfig.getString("mysql_settings.host", "").trim();
+		String name = localConfig.getString("mysql_settings.database", "").trim();
+		String user = localConfig.getString("mysql_settings.user", "").trim();
+		if (host.isEmpty() && name.isEmpty() && user.isEmpty() && localConfig.isConfigurationSection("mysql_settings")) {
+			return;
+		}
+		sharedStorageRequired = true;
+		String group = localConfig.getString("cross-server.server-group", "").trim();
+		String serverId = localConfig.getString("cross-server.server-id", "").trim();
+		String role = localConfig.getString("cross-server.role", "auto").trim().toLowerCase(Locale.ROOT);
+		String ssl = localConfig.getString("mysql_settings.ssl-mode", "disable");
+		int poll = localConfig.getInt("cross-server.poll-interval-seconds", 5);
+		int port = localConfig.getInt("mysql_settings.port", 3306);
+		try {
+			if (host.isEmpty() || !group.matches("[A-Za-z0-9_.-]{1,64}")
+					|| !serverId.matches("[A-Za-z0-9_.-]{1,64}")) {
+				throw new IllegalArgumentException("Set mysql_settings.host and a valid server-group and server-id");
+			}
+			if (!localConfig.isInt("mysql_settings.port") || !localConfig.isInt("cross-server.poll-interval-seconds")
+					|| !localConfig.isInt("cross-server.priority")
+					|| !(role.equals("auto") || role.equals("follower")) || poll < 1 || poll > 300
+					|| !java.util.Set.of("disable", "trust", "verify-ca", "verify-full").contains(ssl)) {
+				throw new IllegalArgumentException("Check cross-server.role, poll interval (1–300) and mysql_settings.ssl-mode");
+			}
+			MariaDb database = new MariaDb(host, port, name, user,
+					localConfig.getString("mysql_settings.password", ""), ssl);
+			translationProfileStore = new TranslationProfileStore(database, group);
+			playerModerationStorage = new PlayerModerationStorage(this, new PlayerModerationStore(database, group), poll);
+			String cacheKey = ConfigSyncService.digest(host + "|" + port + "|" + name + "|" + group);
+			configSyncService = new ConfigSyncService(this,
+					new ConfigSyncStore(database, group, serverId, localConfig.getInt("cross-server.priority", 0),
+							role.equals("auto"), poll), new SharedConfig(defaults),
+					getDataFolder().toPath().resolve("config-sync").resolve(cacheKey + ".snapshot"), poll);
+			configSyncService.useLocalConfig(localConfig);
+			configSyncService.loadCache();
+			effectiveConfig = configSyncService.effectiveConfig(localConfig);
+		} catch (IllegalArgumentException e) {
+			getLogger().warning("Cross-server settings are invalid. " + e.getMessage());
+		}
+	}
+
 	private void initializeTranslationComponents() {
-		translationProfileManager = new TranslationProfileManager(this);
+		if (translationProfileManager == null) {
+			translationProfileManager = new TranslationProfileManager(this, translationProfileStore, sharedStorageRequired);
+		}
 		translationMessageRegistry = new TranslationMessageRegistry(this);
 		translationCacheManager = new TranslationCacheManager(this);
 		translationApiKeyManager = new TranslationApiKeyManager(this);

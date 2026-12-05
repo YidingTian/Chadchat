@@ -164,3 +164,17 @@ ignore:
   list-header: "Joueurs ignorés ({count}) :"
   list-entry: "- {player}"
   blocked-sender-message: "Votre message n'a pas pu être livré, car ce joueur vous ignore."
+
+cross-server:
+  storage-unavailable: "Le stockage interserveur est indisponible. Réessaie plus tard."
+  inactive: "La synchronisation est inactive. Vérifie config.yml puis redémarre le serveur."
+  status: "Synchronisation : {state} | Serveur principal : {leader} | Version en base : {head} | Version appliquée : {applied}"
+  published: "La version {version} de la configuration partagée a été publiée."
+  rejected: "L’opération a été refusée. {reason}"
+  usage: "Utilisation : /chadchat sync <status|publish|rollback <version>>"
+  reload-invalid: "Impossible de charger config.yml. La configuration précédente reste active."
+  state:
+    starting: "connexion en cours"
+    connected: "connecté"
+    offline: "hors ligne"
+    rejected: "configuration rejetée"

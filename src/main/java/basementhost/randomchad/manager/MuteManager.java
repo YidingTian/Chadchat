@@ -1,10 +1,14 @@
 package basementhost.randomchad.manager;
 
 import basementhost.randomchad.ChadchatPlugin;
+import basementhost.randomchad.storage.PlayerModerationStore.Mute;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 // Manage Mute
 public class MuteManager {
@@ -54,10 +58,37 @@ public class MuteManager {
 		muteConfig.set(path, null);
 		saveMuteFile();
 	}
+	public Map<UUID, Mute> legacyMutes() {
+		Map<UUID, Mute> result = new HashMap<>();
+		ConfigurationSection section = muteConfig.getConfigurationSection("players");
+		if (section != null) {
+			for (String key : section.getKeys(false)) {
+				try {
+					UUID uuid = UUID.fromString(key);
+					String path = "players." + uuid;
+					long until = muteConfig.getLong(path + ".mutedUntil");
+					if (until == -1 || until > System.currentTimeMillis()) {
+						result.put(uuid, new Mute(until, muteConfig.getString(path + ".reason", ""),
+								muteConfig.getString(path + ".operator", "")));
+					}
+				} catch (IllegalArgumentException e) {
+					plugin.getLogger().warning("Skipped invalid UUID in mutes.yml.");
+				}
+			}
+		}
+		return Map.copyOf(result);
+	}
+
 	public boolean hasMuteRecord(UUID uuid) {
-		return muteConfig.contains("players." + uuid);
+		var snapshot = plugin.getSharedModeration();
+		return snapshot == null ? muteConfig.contains("players." + uuid) : snapshot.mutes().containsKey(uuid);
 	}
 	public boolean isMuted(UUID uuid) {
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			Mute mute = snapshot.mutes().get(uuid);
+			return mute != null && (mute.until() == -1 || mute.until() > System.currentTimeMillis());
+		}
 		String path = "players." + uuid;
 		if (!muteConfig.contains(path)) {
 			return false;
@@ -73,15 +104,30 @@ public class MuteManager {
 		return true;
 	}
 	public long getMutedUntil(UUID uuid) {
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			Mute mute = snapshot.mutes().get(uuid);
+			return mute == null ? 0L : mute.until();
+		}
 		return muteConfig.getLong("players." + uuid + ".mutedUntil", 0L);
 	}
 	public String getReason(UUID uuid) {
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			Mute mute = snapshot.mutes().get(uuid);
+			return mute == null ? "" : mute.reason();
+		}
 		return muteConfig.getString("players." + uuid + ".reason", "");
 	}
 	public boolean isPermanentlyMuted(UUID uuid) {
 		return getMutedUntil(uuid) == -1;
 	}
 	public String getOperator(UUID uuid) {
+		var snapshot = plugin.getSharedModeration();
+		if (snapshot != null) {
+			Mute mute = snapshot.mutes().get(uuid);
+			return mute == null ? "" : mute.operator();
+		}
 		return muteConfig.getString("players." + uuid + ".operator", "");
 	}
 	public long getRemainingMuteMillis(UUID uuid) {

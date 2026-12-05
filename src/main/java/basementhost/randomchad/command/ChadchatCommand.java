@@ -6,6 +6,8 @@ import basementhost.randomchad.manager.TranslationProfileManager;
 import basementhost.randomchad.model.TranslatableMessage;
 import basementhost.randomchad.model.TranslationProfile;
 import basementhost.randomchad.model.TranslationResult;
+import basementhost.randomchad.service.ConfigSyncService;
+import basementhost.randomchad.storage.PlayerModerationStore.Mute;
 import basementhost.randomchad.util.TimeUtil;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -21,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 // Handle commands
 public class ChadchatCommand implements CommandExecutor {
@@ -61,8 +65,15 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		if (args[0].equalsIgnoreCase("sync")) {
+			return handleSync(sender, args, lang);
+		}
+
 		if (args[0].equalsIgnoreCase("reload")) {
-			plugin.reloadConfig();
+			if (!plugin.reloadLocalConfiguration()) {
+				sender.sendMessage(Component.text(lang.getMessage("cross-server.reload-invalid")));
+				return true;
+			}
 			plugin.getLanguageManager().loadLanguage();
 			plugin.getMuteManager().reloadMuteFile();
 			plugin.getHistoryManager().reloadHistoryFile();
@@ -107,49 +118,20 @@ public class ChadchatCommand implements CommandExecutor {
 				}
 				reason = reasonBuilder.toString();
 			}
-			if (durationMillis == -1) {
-				plugin.getMuteManager().mutePlayer(targetUuid, targetName, -1, reason, operatorName);
-				plugin.getHistoryManager().addHistory(
-						"mute",
-						targetName,
-						targetUuid,
-						"permanent",
-						reason,
-						operatorName
-				);
-				if (target.isOnline() && target.getPlayer() != null) {
-					plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
-				}
-				String displayReason = reason.isEmpty() ? lang.getMessage("placeholder.empty") : reason;
-				sender.sendMessage(Component.text(
-						lang.getMessage("command.mute-success-permanent", Map.of(
-								"{player}", targetName,
-								"{reason}", displayReason
-						))
-				));
-				return true;
-			}
-			long mutedUntil = System.currentTimeMillis() + durationMillis;
-			plugin.getMuteManager().mutePlayer(targetUuid, targetName, mutedUntil, reason, operatorName);
-			plugin.getHistoryManager().addHistory(
-					"mute",
-					targetName,
-					targetUuid,
-					durationInput,
-					reason,
-					operatorName
-			);
-			if (target.isOnline() && target.getPlayer() != null) {
-				plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
-			}
-			String displayReason = reason.isEmpty() ? lang.getMessage("placeholder.empty") : reason;
-			sender.sendMessage(Component.text(
-					lang.getMessage("command.mute-success-temp", Map.of(
-							"{player}", targetName,
-							"{time}", TimeUtil.formatMuteDuration(durationInput, lang),
-							"{reason}", displayReason
-					))
-			));
+			boolean permanent = durationMillis == -1;
+			long until = permanent ? -1 : System.currentTimeMillis() + durationMillis;
+			Mute mute = new Mute(until, reason, operatorName);
+			plugin.updateMute(targetUuid, targetName, mute, permanent ? "permanent" : durationInput, operatorName,
+					false, changed -> {
+						Player online = target.getPlayer();
+						if (online != null) {
+							plugin.getMuteDisplayManager().updatePlayerDisplay(online);
+						}
+						String displayReason = mute.reason().isEmpty() ? lang.getMessage("placeholder.empty") : mute.reason();
+						String key = permanent ? "command.mute-success-permanent" : "command.mute-success-temp";
+						sender.sendMessage(Component.text(lang.getMessage(key, Map.of("{player}", targetName,
+								"{time}", TimeUtil.formatMuteDuration(durationInput, lang), "{reason}", displayReason))));
+					}, () -> storageUnavailable(sender));
 			return true;
 		}
 
@@ -165,27 +147,17 @@ public class ChadchatCommand implements CommandExecutor {
 			}
 			String targetName = target.getName() != null ? target.getName() : args[1];
 			UUID targetUuid = target.getUniqueId();
-			if (!plugin.getMuteManager().hasMuteRecord(targetUuid) || !plugin.getMuteManager().isMuted(targetUuid)) {
-				sender.sendMessage(Component.text(lang.getMessage("command.player-not-muted")));
-				return true;
-			}
-			plugin.getMuteManager().unmutePlayer(targetUuid);
-			plugin.getHistoryManager().addHistory(
-					"unmute",
-					targetName,
-					targetUuid,
-					"",
-					"",
-					operatorName
-			);
-			if (target.isOnline() && target.getPlayer() != null) {
-				plugin.getMuteDisplayManager().updatePlayerDisplay(target.getPlayer());
-			}
-			sender.sendMessage(Component.text(
-					lang.getMessage("command.unmute-success", Map.of(
-							"{player}", targetName
-					))
-			));
+			plugin.updateMute(targetUuid, targetName, null, "", operatorName, false, changed -> {
+				if (!changed) {
+					sender.sendMessage(Component.text(lang.getMessage("command.player-not-muted")));
+					return;
+				}
+				Player online = target.getPlayer();
+				if (online != null) {
+					plugin.getMuteDisplayManager().updatePlayerDisplay(online);
+				}
+				sender.sendMessage(Component.text(lang.getMessage("command.unmute-success", Map.of("{player}", targetName))));
+			}, () -> storageUnavailable(sender));
 			return true;
 		}
 
@@ -376,43 +348,13 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
-		if (subcommand.equals("ignore") || subcommand.equals("block")) {
-			boolean added = plugin.getIgnoreManager().ignorePlayer(player.getUniqueId(), target.getUniqueId());
-
-			if (added) {
-				player.sendMessage(Component.text(
-						lang.getMessage("ignore.ignore-added", Map.of(
-								"{player}", target.getName()
-						))
-				));
-			} else {
-				player.sendMessage(Component.text(
-						lang.getMessage("ignore.ignore-already-added", Map.of(
-								"{player}", target.getName()
-						))
-				));
-			}
-			return true;
-		}
-
-		if (subcommand.equals("unignore") || subcommand.equals("unblock")) {
-			boolean removed = plugin.getIgnoreManager().unignorePlayer(player.getUniqueId(), target.getUniqueId());
-
-			if (removed) {
-				player.sendMessage(Component.text(
-						lang.getMessage("ignore.ignore-removed", Map.of(
-								"{player}", target.getName()
-						))
-				));
-			} else {
-				player.sendMessage(Component.text(
-						lang.getMessage("ignore.ignore-not-found", Map.of(
-								"{player}", target.getName()
-						))
-				));
-			}
-			return true;
-		}
+		boolean ignore = subcommand.equals("ignore") || subcommand.equals("block");
+		plugin.updateIgnore(player.getUniqueId(), target.getUniqueId(), ignore, changed -> {
+			String key = ignore
+					? (changed ? "ignore.ignore-added" : "ignore.ignore-already-added")
+					: (changed ? "ignore.ignore-removed" : "ignore.ignore-not-found");
+			player.sendMessage(Component.text(lang.getMessage(key, Map.of("{player}", target.getName()))));
+		}, () -> storageUnavailable(player));
 
 		return true;
 	}
@@ -552,15 +494,11 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
-		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
-		profile.setTargetLanguage(resolvedLanguageCode);
-		profileManager.saveProfile(profile);
-
-		player.sendMessage(Component.text(
-				lang.getMessage("translation.language-set", Map.of(
-						"{language}", resolvedLanguageCode
-				))
-		));
+		editProfile(player, player.getUniqueId(), null, profile -> {
+			profile.setTargetLanguage(resolvedLanguageCode);
+			return resolvedLanguageCode;
+		}, language -> player.sendMessage(Component.text(
+				lang.getMessage("translation.language-set", Map.of("{language}", language)))));
 		return true;
 	}
 
@@ -588,19 +526,26 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
-		final TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
-		final TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
+		editProfile(player, player.getUniqueId(), player, Function.identity(),
+				profile -> viewTranslation(player, lang, messageId, message, profile));
+		return true;
+	}
 
-		profileManager.refillQuotaIfNeeded(player, profile);
+	private void viewTranslation(Player player, LanguageManager lang, String messageId,
+								 TranslatableMessage message, TranslationProfile profile) {
+		if (!player.isOnline()) {
+			return;
+		}
 
+		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
 		String profileLanguage = profile.getTargetLanguage();
 		final String targetLanguage = (profileLanguage == null || profileLanguage.isBlank())
 				? profileManager.getDefaultLanguage()
 				: profileLanguage;
 
-		if (!profileManager.isSupportedLanguage(targetLanguage)) {
+		if (profileManager.findSupportedLanguageCode(targetLanguage) == null) {
 			player.sendMessage(Component.text(lang.getMessage("translation.unsupported-language")));
-			return true;
+			return;
 		}
 
 		final String originalText = message.getOriginalMessage();
@@ -608,18 +553,18 @@ public class ChadchatCommand implements CommandExecutor {
 
 		if (originalText == null || originalText.isBlank()) {
 			player.sendMessage(Component.text(lang.getMessage("translation.empty-message")));
-			return true;
+			return;
 		}
 
 		if (originalText.length() > maxLength) {
 			player.sendMessage(Component.text(lang.getMessage("translation.too-long")));
-			return true;
+			return;
 		}
 
 		final boolean quotaEnabled = plugin.getConfig().getBoolean("translation.quota.enabled", true);
 		if (quotaEnabled && profile.getRemainingQuota() <= 0) {
 			player.sendMessage(Component.text(lang.getMessage("translation.quota-exceeded")));
-			return true;
+			return;
 		}
 
 		if (plugin.getUntranslatableMessageRegistry().isUntranslatable(messageId)) {
@@ -632,7 +577,7 @@ public class ChadchatCommand implements CommandExecutor {
 							"{reason}", displayReason
 					))
 			));
-			return true;
+			return;
 		}
 
 		String cachedTranslation = plugin.getTranslationCacheManager().getCachedTranslation(messageId, targetLanguage);
@@ -644,7 +589,7 @@ public class ChadchatCommand implements CommandExecutor {
 							"{text}", cachedTranslation
 					))
 			));
-			return true;
+			return;
 		}
 
 		player.sendMessage(Component.text(lang.getMessage("translation.translating")));
@@ -677,24 +622,34 @@ public class ChadchatCommand implements CommandExecutor {
 					return;
 				}
 
-				plugin.getTranslationCacheManager().cacheTranslation(messageId, targetLanguage, result.getTranslatedText());
-
-				if (quotaEnabled) {
-					profile.setRemainingQuota(Math.max(0, profile.getRemainingQuota() - 1));
-					profileManager.saveProfile(profile);
+				Runnable deliver = () -> {
+					plugin.getTranslationCacheManager().cacheTranslation(messageId, targetLanguage, result.getTranslatedText());
+					if (onlinePlayer.isOnline()) {
+						onlinePlayer.sendMessage(Component.text(lang.getMessage("translation.result", Map.of(
+								"{sender}", message.getSenderName(), "{language}", targetLanguage,
+								"{text}", result.getTranslatedText()))));
+					}
+				};
+				if (!quotaEnabled) {
+					deliver.run();
+					return;
 				}
-
-				onlinePlayer.sendMessage(Component.text(
-						lang.getMessage("translation.result", Map.of(
-								"{sender}", message.getSenderName(),
-								"{language}", targetLanguage,
-								"{text}", result.getTranslatedText()
-						))
-				));
+				editProfile(onlinePlayer, onlinePlayer.getUniqueId(), null, current -> {
+					if (current.getRemainingQuota() <= 0) {
+						return false;
+					}
+					current.setRemainingQuota(current.getRemainingQuota() - 1);
+					return true;
+				}, charged -> {
+					if (charged) {
+						deliver.run();
+					} else {
+						onlinePlayer.sendMessage(Component.text(lang.getMessage("translation.quota-exceeded")));
+					}
+				});
 			});
 		});
 
-		return true;
 	}
 
 	private boolean handleTranslateQuotaCommand(CommandSender sender, LanguageManager lang) {
@@ -703,12 +658,13 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		editProfile(player, player.getUniqueId(), player, Function.identity(),
+				profile -> showTranslationQuota(player, lang, profile));
+		return true;
+	}
+
+	private void showTranslationQuota(Player player, LanguageManager lang, TranslationProfile profile) {
 		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
-		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
-
-		profileManager.refillQuotaIfNeeded(player, profile);
-		profileManager.saveProfile(profile);
-
 		String languageCode = profile.getTargetLanguage();
 		if (languageCode == null || languageCode.isBlank()) {
 			languageCode = profileManager.getDefaultLanguage();
@@ -725,8 +681,6 @@ public class ChadchatCommand implements CommandExecutor {
 						"{amount}", String.valueOf(profile.getRemainingQuota())
 				))
 		));
-
-		return true;
 	}
 
 	private boolean handleQuotaAdminCommand(CommandSender sender, String[] args, LanguageManager lang) {
@@ -786,17 +740,9 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		String targetName = target.getName() != null ? target.getName() : playerName;
-		TranslationProfile profile = plugin.getTranslationProfileManager().loadOrCreateProfile(target.getUniqueId());
-
-		if (target.isOnline() && target.getPlayer() != null) {
-			plugin.getTranslationProfileManager().refillQuotaIfNeeded(target.getPlayer(), profile);
-			plugin.getTranslationProfileManager().saveProfile(profile);
-		}
-
-		sender.sendMessage(Component.text(
-				lang.getMessage("translation.quota-admin-check", Map.of("{player}", targetName,
-						"{balance}", String.valueOf(profile.getRemainingQuota())))
-		));
+		editProfile(sender, target.getUniqueId(), target.getPlayer(), Function.identity(),
+				profile -> sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-check",
+						Map.of("{player}", targetName, "{balance}", String.valueOf(profile.getRemainingQuota()))))));
 		return true;
 	}
 
@@ -809,56 +755,73 @@ public class ChadchatCommand implements CommandExecutor {
 
 		String targetName = target.getName() != null ? target.getName() : playerName;
 		UUID targetUuid = target.getUniqueId();
-		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
+		editProfile(sender, targetUuid, null, profile -> {
+			int balance = profile.getRemainingQuota();
+			int updated = switch (action) {
+				case "add" -> (int) Math.min(Integer.MAX_VALUE, (long) balance + amount);
+				case "reduce" -> Math.max(0, balance - amount);
+				case "set" -> amount;
+				default -> throw new IllegalArgumentException("Unknown quota action");
+			};
+			profile.setRemainingQuota(updated);
+			return updated;
+		}, balance -> sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-" + action + "-success",
+				Map.of("{player}", targetName, "{amount}", String.valueOf(amount),
+						"{balance}", String.valueOf(balance))))));
+		return true;
+	}
 
-		boolean success;
-		if (action.equals("add")) {
-			success = profileManager.addQuota(targetUuid, amount);
-		} else if (action.equals("reduce")) {
-			success = profileManager.reduceQuota(targetUuid, amount);
-		} else if (action.equals("set")) {
-			success = profileManager.setQuota(targetUuid, amount);
-		} else {
-			sendQuotaAdminUsage(sender, lang);
+	private <T> void editProfile(CommandSender sender, UUID uuid, Player refillPlayer,
+								 Function<TranslationProfile, T> operation, Consumer<T> complete) {
+		plugin.getTranslationProfileManager().edit(uuid, refillPlayer, operation, complete,
+				() -> storageUnavailable(sender));
+	}
+
+	private void storageUnavailable(CommandSender sender) {
+		sender.sendMessage(Component.text(plugin.getLanguageManager().getMessage("cross-server.storage-unavailable")));
+	}
+
+	private boolean handleSync(CommandSender sender, String[] args, LanguageManager lang) {
+		ConfigSyncService sync = plugin.getConfigSyncService();
+		if (sync == null) {
+			sender.sendMessage(Component.text(lang.getMessage("cross-server.inactive")));
 			return true;
 		}
-
-		if (!success) {
-			sender.sendMessage(Component.text(lang.getMessage("translation.quota-admin-invalid-amount")));
+		if (args.length < 2 || args[1].equalsIgnoreCase("status")) {
+			var status = sync.status();
+			String state = lang.getMessage("cross-server.state." + status.state());
+			sender.sendMessage(Component.text(lang.getMessage("cross-server.status", Map.of(
+					"{leader}", status.leader() == null ? "-" : status.leader(),
+					"{head}", String.valueOf(status.version()), "{applied}", String.valueOf(sync.appliedVersion()),
+					"{state}", state))));
 			return true;
 		}
-
-		TranslationProfile updatedProfile = profileManager.loadOrCreateProfile(targetUuid);
-		int balance = updatedProfile.getRemainingQuota();
-
-		if (action.equals("add")) {
-			sender.sendMessage(Component.text(
-					lang.getMessage("translation.quota-admin-add-success", Map.of(
-						"{player}", targetName,
-						"{amount}", String.valueOf(amount),
-						"{balance}", String.valueOf(balance)
-					))
-			));
+		Consumer<ConfigSyncService.Operation> reply = result -> {
+			if (result.version() > 0) {
+				sender.sendMessage(Component.text(lang.getMessage("cross-server.published",
+						Map.of("{version}", String.valueOf(result.version())))));
+			} else if (result.error() != null) {
+				sender.sendMessage(Component.text(lang.getMessage("cross-server.rejected", Map.of("{reason}", result.error()))));
+			} else {
+				sender.sendMessage(Component.text(lang.getMessage("cross-server.storage-unavailable")));
+			}
+		};
+		if (args.length == 2 && args[1].equalsIgnoreCase("publish")) {
+			sync.publish(reply);
 			return true;
 		}
-
-		if (action.equals("reduce")) {
-			sender.sendMessage(Component.text(
-					lang.getMessage("translation.quota-admin-reduce-success", Map.of(
-						"{player}", targetName,
-						"{amount}", String.valueOf(amount),
-						"{balance}", String.valueOf(balance)
-					))
-			));
-			return true;
+		if (args.length == 3 && args[1].equalsIgnoreCase("rollback")) {
+			try {
+				long version = Long.parseLong(args[2]);
+				if (version > 0) {
+					sync.rollback(version, reply);
+					return true;
+				}
+			} catch (NumberFormatException ignored) {
+				// Show the command usage below.
+			}
 		}
-
-		sender.sendMessage(Component.text(
-				lang.getMessage("translation.quota-admin-set-success", Map.of(
-						"{player}", targetName,
-						"{balance}", String.valueOf(balance)
-				))
-		));
+		sender.sendMessage(Component.text(lang.getMessage("cross-server.usage")));
 		return true;
 	}
 
@@ -929,12 +892,13 @@ public class ChadchatCommand implements CommandExecutor {
 			return true;
 		}
 
+		editProfile(player, player.getUniqueId(), player, Function.identity(),
+				profile -> showTranslationInfo(player, lang, profile));
+		return true;
+	}
+
+	private void showTranslationInfo(Player player, LanguageManager lang, TranslationProfile profile) {
 		TranslationProfileManager profileManager = plugin.getTranslationProfileManager();
-		TranslationProfile profile = profileManager.loadOrCreateProfile(player.getUniqueId());
-
-		profileManager.refillQuotaIfNeeded(player, profile);
-		profileManager.saveProfile(profile);
-
 		String languageCode = profile.getTargetLanguage();
 		if (languageCode == null || languageCode.isBlank()) {
 			languageCode = profileManager.getDefaultLanguage();
@@ -960,7 +924,5 @@ public class ChadchatCommand implements CommandExecutor {
 		for (String line : buildSupportedLanguageDisplayLines(lang)) {
 			player.sendMessage(Component.text(line));
 		}
-
-		return true;
 	}
 }

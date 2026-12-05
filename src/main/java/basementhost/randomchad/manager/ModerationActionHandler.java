@@ -4,6 +4,7 @@ import basementhost.randomchad.ChadchatPlugin;
 import basementhost.randomchad.lang.LanguageManager;
 import basementhost.randomchad.model.AutoMuteStage;
 import basementhost.randomchad.model.ModerationResult;
+import basementhost.randomchad.storage.PlayerModerationStore.Mute;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -32,37 +33,35 @@ public class ModerationActionHandler {
 				long mutedUntil = System.currentTimeMillis() + (stage.getDurationSeconds() * 1000L);
 				String operatorName = plugin.getConfig().getString("moderation.auto-mute.operator-name", "AutoModeration");
 
-				plugin.getMuteManager().mutePlayer(
-						player.getUniqueId(),
-						player.getName(),
-						mutedUntil,
-						stage.getReason(),
-						operatorName
-				);
+				Mute mute = new Mute(mutedUntil, stage.getReason(), operatorName);
+				plugin.updateMute(player.getUniqueId(), player.getName(), mute, "", operatorName, true, changed -> {
+					if (!changed) {
+						return;
+					}
+					player.sendMessage(plugin.getLanguageManager().getFormattedMessage(
+							"messages.auto-muted", Map.of("strikes", String.valueOf(strikeCount))));
 
-				player.sendMessage(plugin.getLanguageManager().getFormattedMessage(
-						"messages.auto-muted", Map.of("strikes", String.valueOf(strikeCount))));
-
-				plugin.getLogger().info(
-						"Auto-muted player " + player.getName()
-								+ " at strike count " + strikeCount
-								+ " for " + stage.getDurationSeconds() + " seconds."
-				);
-
-				String strikeAfterMuteMode = plugin.getConfig().getString(
-						"moderation.auto-mute.strike-after-mute.mode",
-						"reset"
-				);
-
-				if ("reset".equalsIgnoreCase(strikeAfterMuteMode)) {
-					plugin.getModerationStrikeManager().resetStrikes(player.getUniqueId());
-				} else if ("set".equalsIgnoreCase(strikeAfterMuteMode)) {
-					int strikeAfterMuteValue = plugin.getConfig().getInt(
-							"moderation.auto-mute.strike-after-mute.value",
-							0
+					plugin.getLogger().info(
+							"Auto-muted player " + player.getName()
+									+ " at strike count " + strikeCount
+									+ " for " + stage.getDurationSeconds() + " seconds."
 					);
-					plugin.getModerationStrikeManager().setStrikes(player.getUniqueId(), strikeAfterMuteValue);
-				}
+
+					String strikeAfterMuteMode = plugin.getConfig().getString(
+							"moderation.auto-mute.strike-after-mute.mode",
+							"reset"
+					);
+
+					if ("reset".equalsIgnoreCase(strikeAfterMuteMode)) {
+						plugin.getModerationStrikeManager().resetStrikes(player.getUniqueId());
+					} else if ("set".equalsIgnoreCase(strikeAfterMuteMode)) {
+						int strikeAfterMuteValue = plugin.getConfig().getInt(
+								"moderation.auto-mute.strike-after-mute.value",
+								0
+						);
+						plugin.getModerationStrikeManager().setStrikes(player.getUniqueId(), strikeAfterMuteValue);
+					}
+				}, () -> plugin.getLogger().warning("Could not save automatic ChadChat mute."));
 			}
 		}
 	}

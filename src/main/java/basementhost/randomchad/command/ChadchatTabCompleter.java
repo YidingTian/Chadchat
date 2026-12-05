@@ -52,6 +52,9 @@ public class ChadchatTabCompleter implements TabCompleter {
 			}
 
 			if (sender.hasPermission("chadchat.admin")) {
+				if ("sync".startsWith(input)) {
+					completions.add("sync");
+				}
 				if ("reload".startsWith(input)) {
 					completions.add("reload");
 				}
@@ -81,6 +84,15 @@ public class ChadchatTabCompleter implements TabCompleter {
 				}
 			}
 
+			return completions;
+		}
+
+		if (args[0].equalsIgnoreCase("sync")) {
+			if (args.length == 2 && sender.hasPermission("chadchat.admin")) {
+				String input = args[1].toLowerCase(java.util.Locale.ROOT);
+				return List.of("status", "publish", "rollback").stream()
+						.filter(option -> option.startsWith(input)).toList();
+			}
 			return completions;
 		}
 
