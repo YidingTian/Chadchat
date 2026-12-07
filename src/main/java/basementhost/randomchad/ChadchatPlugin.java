@@ -27,6 +27,7 @@ import basementhost.randomchad.manager.WordListManager;
 import basementhost.randomchad.model.AutoMuteStage;
 import basementhost.randomchad.service.AiModerationService;
 import basementhost.randomchad.service.ConfigSyncService;
+import basementhost.randomchad.service.CrossServerChatService;
 import basementhost.randomchad.service.HybridModerationService;
 import basementhost.randomchad.service.LocalModerationService;
 import basementhost.randomchad.service.ModerationService;
@@ -36,6 +37,7 @@ import basementhost.randomchad.service.OpenAiCompatibleModerationService;
 import basementhost.randomchad.service.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.service.TranslationService;
 import basementhost.randomchad.storage.ConfigSyncStore;
+import basementhost.randomchad.storage.CrossServerChatStore;
 import basementhost.randomchad.storage.MariaDb;
 import basementhost.randomchad.storage.PlayerModerationStore;
 import basementhost.randomchad.storage.SharedConfig;
@@ -89,6 +91,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private YamlConfiguration defaults;
 	private volatile FileConfiguration effectiveConfig;
 	private ConfigSyncService configSyncService;
+	private CrossServerChatService crossServerChat;
 	private TranslationProfileStore translationProfileStore;
 	private boolean sharedStorageRequired;
 	private PlayerModerationStorage playerModerationStorage;
@@ -105,6 +108,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 		boolean validLocal = reloadLocalConfiguration();
 		if (validLocal) {
 			initializeCrossServerStorage();
+			initializeCrossServerChat();
 		} else {
 			effectiveConfig = defaults;
 			sharedStorageRequired = true;
@@ -135,7 +139,11 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 		moderationStrikeManager = new ModerationStrikeManager();
 
-		getServer().getPluginManager().registerEvents(new ChatListener(this), this);
+		ChatListener chatListener = new ChatListener(this);
+		getServer().getPluginManager().registerEvents(chatListener, this);
+		if (crossServerChat != null) {
+			crossServerChat.start(chatListener::receiveCrossServerChat);
+		}
 		getServer().getPluginManager().registerEvents(new CommandListener(this), this);
 		getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
 		startStrikeDecayTask();
@@ -166,6 +174,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 
 	@Override
 	public void onDisable() {
+		if (crossServerChat != null) {
+			crossServerChat.close();
+		}
 		if (configSyncService != null) {
 			configSyncService.close();
 		}
@@ -263,6 +274,45 @@ public final class ChadchatPlugin extends JavaPlugin {
 		}
 	}
 
+	public CrossServerChatService getCrossServerChat() {
+		return crossServerChat;
+	}
+
+	private void initializeCrossServerChat() {
+		if (!localConfig.getBoolean("cross-server-chat.enabled", false)) {
+			return;
+		}
+
+		String group = localConfig.getString("cross-server-chat.chat-group", "").trim();
+		String serverId = localConfig.getString("cross-server.server-id", "").trim();
+		int pollMillis = localConfig.getInt("cross-server-chat.poll-interval-millis", 500);
+		try {
+			if (!group.matches("[A-Za-z0-9_.-]{1,64}") || !serverId.matches("[A-Za-z0-9_.-]{1,64}")) {
+				throw new IllegalArgumentException("Set a valid cross-server-chat.chat-group and cross-server.server-id");
+			}
+			if (!localConfig.isInt("cross-server-chat.poll-interval-millis") || pollMillis < 250 || pollMillis > 5000) {
+				throw new IllegalArgumentException("cross-server-chat.poll-interval-millis must be 250–5000");
+			}
+			var store = new CrossServerChatStore(createMariaDb(), group);
+			crossServerChat = new CrossServerChatService(this, store, serverId, pollMillis);
+		} catch (IllegalArgumentException e) {
+			getLogger().warning("Cross-server chat settings are invalid. " + e.getMessage());
+		}
+	}
+
+	private MariaDb createMariaDb() {
+		String ssl = localConfig.getString("mysql_settings.ssl-mode", "disable");
+		if (!localConfig.isInt("mysql_settings.port")
+				|| !java.util.Set.of("disable", "trust", "verify-ca", "verify-full").contains(ssl)) {
+			throw new IllegalArgumentException("Check mysql_settings.port and mysql_settings.ssl-mode");
+		}
+		return new MariaDb(localConfig.getString("mysql_settings.host", "").trim(),
+				localConfig.getInt("mysql_settings.port", 3306),
+				localConfig.getString("mysql_settings.database", "").trim(),
+				localConfig.getString("mysql_settings.user", "").trim(),
+				localConfig.getString("mysql_settings.password", ""), ssl);
+	}
+
 	private void initializeCrossServerStorage() {
 		if (!localConfig.getBoolean("cross-server.enabled", true)) {
 			return;
@@ -277,7 +327,6 @@ public final class ChadchatPlugin extends JavaPlugin {
 		String group = localConfig.getString("cross-server.server-group", "").trim();
 		String serverId = localConfig.getString("cross-server.server-id", "").trim();
 		String role = localConfig.getString("cross-server.role", "auto").trim().toLowerCase(Locale.ROOT);
-		String ssl = localConfig.getString("mysql_settings.ssl-mode", "disable");
 		int poll = localConfig.getInt("cross-server.poll-interval-seconds", 5);
 		int port = localConfig.getInt("mysql_settings.port", 3306);
 		try {
@@ -285,14 +334,11 @@ public final class ChadchatPlugin extends JavaPlugin {
 					|| !serverId.matches("[A-Za-z0-9_.-]{1,64}")) {
 				throw new IllegalArgumentException("Set mysql_settings.host and a valid server-group and server-id");
 			}
-			if (!localConfig.isInt("mysql_settings.port") || !localConfig.isInt("cross-server.poll-interval-seconds")
-					|| !localConfig.isInt("cross-server.priority")
-					|| !(role.equals("auto") || role.equals("follower")) || poll < 1 || poll > 300
-					|| !java.util.Set.of("disable", "trust", "verify-ca", "verify-full").contains(ssl)) {
-				throw new IllegalArgumentException("Check cross-server.role, poll interval (1–300) and mysql_settings.ssl-mode");
+			if (!localConfig.isInt("cross-server.poll-interval-seconds") || !localConfig.isInt("cross-server.priority")
+					|| !(role.equals("auto") || role.equals("follower")) || poll < 1 || poll > 300) {
+				throw new IllegalArgumentException("Check cross-server.role and poll interval (1–300)");
 			}
-			MariaDb database = new MariaDb(host, port, name, user,
-					localConfig.getString("mysql_settings.password", ""), ssl);
+			MariaDb database = createMariaDb();
 			translationProfileStore = new TranslationProfileStore(database, group);
 			playerModerationStorage = new PlayerModerationStorage(this, new PlayerModerationStore(database, group), poll);
 			String cacheKey = ConfigSyncService.digest(host + "|" + port + "|" + name + "|" + group);

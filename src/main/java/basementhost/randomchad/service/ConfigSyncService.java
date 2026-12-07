@@ -2,6 +2,7 @@ package basementhost.randomchad.service;
 
 import basementhost.randomchad.ChadchatPlugin;
 import basementhost.randomchad.storage.ConfigSyncStore;
+import basementhost.randomchad.storage.MariaDb;
 import basementhost.randomchad.storage.SharedConfig;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -83,7 +84,7 @@ public final class ConfigSyncService implements AutoCloseable {
 			try {
 				poll(false);
 			} catch (SQLException | RuntimeException e) {
-				reportOffline(e);
+				reportFailure(e);
 			}
 		}, 0L, pollSeconds, TimeUnit.SECONDS);
 	}
@@ -113,7 +114,7 @@ public final class ConfigSyncService implements AutoCloseable {
 			} catch (IllegalArgumentException e) {
 				result = new Operation(0, e.getMessage());
 			} catch (SQLException e) {
-				reportOffline(e);
+				reportFailure(e);
 				result = new Operation(0, null);
 			}
 			Operation response = result;
@@ -160,7 +161,14 @@ public final class ConfigSyncService implements AutoCloseable {
 		return update.version();
 	}
 
-	private void reportOffline(Exception e) {
+	private void reportFailure(Exception e) {
+		if (worker.isShutdown()) {
+			return;
+		}
+		if (e instanceof SQLException sql && MariaDb.isDeadlock(sql)) {
+			plugin.getLogger().warning("ChadChat config sync is busy after deadlock retries. Retaining current settings.");
+			return;
+		}
 		if (!reportedOffline) {
 			reportedOffline = true;
 			String detail = e instanceof SQLException sql ? sql.getSQLState() : e.getClass().getSimpleName();

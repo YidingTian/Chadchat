@@ -519,9 +519,9 @@ public class ChadchatCommand implements CommandExecutor {
 		}
 
 		String messageId = args[2];
-		final TranslatableMessage message = plugin.getTranslationMessageRegistry().getMessage(messageId);
+		final TranslatableMessage message = plugin.getTranslationMessageRegistry().getMessage(messageId, player.getUniqueId());
 
-		if (message == null) {
+		if (message == null || !canViewCrossServerTranslation(player, message)) {
 			player.sendMessage(Component.text(lang.getMessage("translation.not-found")));
 			return true;
 		}
@@ -531,9 +531,17 @@ public class ChadchatCommand implements CommandExecutor {
 		return true;
 	}
 
+	private boolean canViewCrossServerTranslation(Player viewer, TranslatableMessage message) {
+		UUID viewerId = viewer.getUniqueId();
+		return !message.isCrossServer() || message.getSenderUuid().equals(viewerId)
+				|| (!plugin.getStreamModeManager().isEnabled(viewerId)
+						&& (!plugin.getConfig().getBoolean("ignore-system.enabled", true)
+								|| !plugin.getIgnoreManager().isIgnoring(viewerId, message.getSenderUuid())));
+	}
+
 	private void viewTranslation(Player player, LanguageManager lang, String messageId,
 								 TranslatableMessage message, TranslationProfile profile) {
-		if (!player.isOnline()) {
+		if (!player.isOnline() || !canViewCrossServerTranslation(player, message)) {
 			return;
 		}
 
@@ -599,7 +607,7 @@ public class ChadchatCommand implements CommandExecutor {
 
 			Bukkit.getScheduler().runTask(plugin, () -> {
 				Player onlinePlayer = Bukkit.getPlayer(player.getUniqueId());
-				if (onlinePlayer == null || !onlinePlayer.isOnline()) {
+				if (onlinePlayer == null || !onlinePlayer.isOnline() || !canViewCrossServerTranslation(onlinePlayer, message)) {
 					return;
 				}
 
@@ -624,7 +632,7 @@ public class ChadchatCommand implements CommandExecutor {
 
 				Runnable deliver = () -> {
 					plugin.getTranslationCacheManager().cacheTranslation(messageId, targetLanguage, result.getTranslatedText());
-					if (onlinePlayer.isOnline()) {
+					if (onlinePlayer.isOnline() && canViewCrossServerTranslation(onlinePlayer, message)) {
 						onlinePlayer.sendMessage(Component.text(lang.getMessage("translation.result", Map.of(
 								"{sender}", message.getSenderName(), "{language}", targetLanguage,
 								"{text}", result.getTranslatedText()))));

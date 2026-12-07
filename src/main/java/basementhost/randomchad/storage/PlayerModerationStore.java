@@ -191,18 +191,14 @@ public final class PlayerModerationStore {
 
 	private boolean change(MariaDb.Work<Boolean> mutation) throws SQLException {
 		initialize();
-		return database.transaction(connection -> {
+		return database.transactionRetryingDeadlocks(connection -> {
+			// The upsert holds the group write lock until the transaction completes.
 			try (var insert = connection.prepareStatement("""
-					INSERT IGNORE INTO chadchat_moderation_head (server_group) VALUES (?)
-					"""); var lock = connection.prepareStatement("""
-					SELECT revision FROM chadchat_moderation_head WHERE server_group = ? FOR UPDATE
+					INSERT INTO chadchat_moderation_head (server_group) VALUES (?)
+					ON DUPLICATE KEY UPDATE revision = revision
 					""")) {
 				insert.setString(1, group);
 				insert.executeUpdate();
-				lock.setString(1, group);
-				try (var rows = lock.executeQuery()) {
-					rows.next();
-				}
 			}
 			if (!mutation.run(connection)) {
 				return false;

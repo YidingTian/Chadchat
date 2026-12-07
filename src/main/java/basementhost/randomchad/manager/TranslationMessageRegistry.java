@@ -5,6 +5,7 @@ import basementhost.randomchad.model.TranslatableMessage;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -21,16 +22,17 @@ public class TranslationMessageRegistry {
 		this.expireMillis = expireMinutes * 60L * 1000L;
 	}
 
-	public String registerMessage(UUID senderUuid, String senderName, String originalMessage) {
+	public String registerMessage(UUID senderUuid, String senderName, String originalMessage, Set<UUID> visibleTo) {
 		cleanupExpiredMessages();
 
-		String messageId = "msg-" + counter.incrementAndGet();
+		String messageId = visibleTo == null ? "msg-" + counter.incrementAndGet() : "relay-" + UUID.randomUUID();
 		TranslatableMessage message = new TranslatableMessage(
 				messageId,
 				senderUuid,
 				senderName,
 				originalMessage,
-				System.currentTimeMillis()
+				System.currentTimeMillis(),
+				visibleTo
 		);
 
 		messages.put(messageId, message);
@@ -44,7 +46,7 @@ public class TranslationMessageRegistry {
 		return messageId;
 	}
 
-	public TranslatableMessage getMessage(String messageId) {
+	public TranslatableMessage getMessage(String messageId, UUID viewer) {
 		if (messageId == null || messageId.isBlank()) {
 			return null;
 		}
@@ -52,7 +54,7 @@ public class TranslationMessageRegistry {
 		cleanupExpiredMessages();
 
 		TranslatableMessage message = messages.get(messageId);
-		if (message == null) {
+		if (message == null || !message.canView(viewer)) {
 			return null;
 		}
 

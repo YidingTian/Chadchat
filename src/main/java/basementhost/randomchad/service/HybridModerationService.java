@@ -83,8 +83,12 @@ public class HybridModerationService implements ModerationService {
 			return true;
 		}
 
-		ModerationResult localResult = localModerationService.moderateSilently(player, message);
+		ModerationResult localResult = localModerationService.moderateSilently(message);
 		return shouldSendToAi(localResult);
+	}
+
+	public ModerationResult moderateReceivedChat(String message) {
+		return localModerationService.moderateSilently(message);
 	}
 
 	public ModerationResult moderateLocalOnly(Player player, String message) {

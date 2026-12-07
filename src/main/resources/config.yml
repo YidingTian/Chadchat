@@ -14,6 +14,9 @@ cross-server:
   # The group is case-sensitive. Give each server in a group a unique ID.
   server-group: ""
   server-id: ""
+  # Optional label for {server} in cross-server chat. Multiple servers can share a label.
+  # Leave blank to display server-id. Reload with /chadchat reload.
+  server-displayname: ""
   # auto can publish. follower only receives snapshots.
   role: "auto"
   priority: 0
@@ -21,7 +24,18 @@ cross-server:
   # Enable on the one server with the authoritative legacy YAML files for the first migration.
   # Start it and wait for the import before starting the other servers.
   import-legacy-data: false
-  # Restart after editing mysql_settings or cross-server options.
+  # Restart after changing database settings, server identity, role, priority or poll interval.
+
+# Chat groups are independent from configuration sync groups.
+cross-server-chat:
+  enabled: false
+  # Give every participating server the same chat group and a unique cross-server.server-id.
+  chat-group: ""
+  poll-interval-millis: 500
+  # Built-in placeholders: {server}, {translate_button}, {player_name}, {player_prefix}, {player_suffix}, {message}.
+  # PlaceholderAPI values come from the sender. List the same %placeholders% on every sending server.
+  format: "<dark_gray>[{server}]</dark_gray> {translate_button} {player_name}<white>: </white>{message}"
+  # Restart after changing the switch, chat group, server ID or poll interval.
 
 # =========================================================
 # Chadchat main configuration

@@ -30,14 +30,14 @@ public class LocalModerationService implements ModerationService {
 
 	@Override
 	public ModerationResult moderate(Player player, String message) {
-		return moderate(player, message, true);
+		return moderate(message, true);
 	}
 
-	public ModerationResult moderateSilently(Player player, String message) {
-		return moderate(player, message, false);
+	public ModerationResult moderateSilently(String message) {
+		return moderate(message, false);
 	}
 
-	private ModerationResult moderate(Player player, String message, boolean logMatches) {
+	private ModerationResult moderate(String message, boolean logMatches) {
 		String normalized = textNormalizer.normalize(message);
 		String normalizedWithSpaces = textNormalizer.normalizeKeepingSpaces(message);
 

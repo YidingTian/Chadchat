@@ -62,7 +62,7 @@ public final class ConfigSyncStore {
 
 	public Poll poll(long seenVersion, String localPayload, String digest, boolean publish) throws SQLException {
 		initialize();
-		return database.transaction(connection -> {
+		return database.transactionRetryingDeadlocks(connection -> {
 			Head head = lockHead(connection);
 			heartbeat(connection);
 			String leader = getLeader(connection);
@@ -81,7 +81,7 @@ public final class ConfigSyncStore {
 
 	public long rollback(long oldVersion, Consumer<String> validate) throws SQLException {
 		initialize();
-		return database.transaction(connection -> {
+		return database.transactionRetryingDeadlocks(connection -> {
 			Head head = lockHead(connection);
 			heartbeat(connection);
 			if (!serverId.equals(getLeader(connection))) {
@@ -97,8 +97,10 @@ public final class ConfigSyncStore {
 	}
 
 	private Head lockHead(Connection connection) throws SQLException {
+		// Acquire the write lock directly for an existing group to avoid a shared-to-exclusive upgrade.
 		try (var insert = connection.prepareStatement("""
-				INSERT IGNORE INTO chadchat_config_head (server_group) VALUES (?)
+				INSERT INTO chadchat_config_head (server_group) VALUES (?)
+				ON DUPLICATE KEY UPDATE version = version
 				""")) {
 			insert.setString(1, group);
 			insert.executeUpdate();
