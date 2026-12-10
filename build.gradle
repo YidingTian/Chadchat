@@ -2,7 +2,7 @@ plugins {
     id 'java'
 }
 group = 'basementhost.randomchad.Chadchat'
-version = '0.9.1'
+version = '0.9.2'
 repositories {
     mavenCentral()
     maven {
@@ -14,12 +14,13 @@ repositories {
         url = 'https://repo.helpch.at/releases'
     }
 }
-// Use -PpaperApiVersion=26.1.2.build.+ or 26.2.build.+ to check older APIs yourself.
-def paperApiVersion = providers.gradleProperty('paperApiVersion').getOrElse('26.3.build.+')
+// Override paperApiVersion to check a specific build or an earlier 26.x API.
+def paperApiVersion = providers.gradleProperty('paperApiVersion').getOrElse('26.4.build.+')
 
 dependencies {
     compileOnly "io.papermc.paper:paper-api:${paperApiVersion}"
     compileOnly 'me.clip:placeholderapi:2.11.6'
+    compileOnly 'org.jetbrains:annotations:26.0.2-1'
     implementation 'com.google.code.gson:gson:2.10.1'
 }
 java {

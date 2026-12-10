@@ -92,6 +92,7 @@ translation:
     http: "The translation service returned HTTP {status}."
     timeout: "The translation request timed out."
     network: "Could not reach the translation service."
+    gateway-unavailable: "The Velocity AI gateway is temporarily unavailable."
     invalid-response: "The translation service returned an invalid response."
     request: "The translation request could not be completed."
   player-only: "Only players can use this command."

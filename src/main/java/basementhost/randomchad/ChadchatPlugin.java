@@ -36,6 +36,7 @@ import basementhost.randomchad.service.PlayerModerationStorage;
 import basementhost.randomchad.service.OpenAiCompatibleModerationService;
 import basementhost.randomchad.service.OpenAiCompatibleTranslationService;
 import basementhost.randomchad.service.TranslationService;
+import basementhost.randomchad.storage.AiGatewayStore;
 import basementhost.randomchad.storage.ConfigSyncStore;
 import basementhost.randomchad.storage.CrossServerChatStore;
 import basementhost.randomchad.storage.MariaDb;
@@ -91,6 +92,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 	private YamlConfiguration defaults;
 	private volatile FileConfiguration effectiveConfig;
 	private ConfigSyncService configSyncService;
+	private AiGatewayStore aiGatewayStore;
 	private CrossServerChatService crossServerChat;
 	private TranslationProfileStore translationProfileStore;
 	private boolean sharedStorageRequired;
@@ -128,6 +130,9 @@ public final class ChadchatPlugin extends JavaPlugin {
 		moderationApiKeyManager = new ModerationApiKeyManager(this);
 		wordListManager = new WordListManager(this);
 		wordListManager.load();
+		if (configSyncService != null) {
+			wordListManager.useManaged(configSyncService.managedWordLists());
+		}
 		whitelistManager = new WhitelistManager(this);
 		whitelistManager.load();
 		ignoreManager = new IgnoreManager(this);
@@ -225,8 +230,19 @@ public final class ChadchatPlugin extends JavaPlugin {
 	}
 
 	public void applySharedConfiguration() {
+		FileConfiguration previous = effectiveConfig;
 		effectiveConfig = configSyncService.effectiveConfig(localConfig);
+		wordListManager.useManaged(configSyncService.managedWordLists());
 		reloadModerationSettings();
+		if (previous.getBoolean("ai-moderation.enabled") != effectiveConfig.getBoolean("ai-moderation.enabled")
+				|| !java.util.Objects.equals(previous.getString("ai-moderation.provider.model"),
+						effectiveConfig.getString("ai-moderation.provider.model"))) {
+			reloadModerationComponents();
+		}
+	}
+
+	public AiGatewayStore getAiGatewayStore() {
+		return configSyncService != null && configSyncService.usesAiGateway() ? aiGatewayStore : null;
 	}
 
 	public ConfigSyncService getConfigSyncService() {
@@ -339,6 +355,7 @@ public final class ChadchatPlugin extends JavaPlugin {
 				throw new IllegalArgumentException("Check cross-server.role and poll interval (1–300)");
 			}
 			MariaDb database = createMariaDb();
+			aiGatewayStore = new AiGatewayStore(database, group);
 			translationProfileStore = new TranslationProfileStore(database, group);
 			playerModerationStorage = new PlayerModerationStorage(this, new PlayerModerationStore(database, group), poll);
 			String cacheKey = ConfigSyncService.digest(host + "|" + port + "|" + name + "|" + group);

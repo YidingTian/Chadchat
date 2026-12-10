@@ -92,6 +92,7 @@ translation:
     http: "翻译服务返回 HTTP {status}。"
     timeout: "翻译请求超时。"
     network: "无法连接翻译服务。"
+    gateway-unavailable: "Velocity AI 代理暂时不可用。"
     invalid-response: "翻译服务返回了无效结果。"
     request: "无法完成翻译请求。"
   player-only: "只有玩家可以使用此命令。"

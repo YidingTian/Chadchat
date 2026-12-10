@@ -3,6 +3,7 @@ package basementhost.randomchad.manager;
 import basementhost.randomchad.ChadchatPlugin;
 import basementhost.randomchad.model.ModerationCategory;
 import basementhost.randomchad.model.WordEntry;
+import basementhost.randomchad.storage.ManagedConfig;
 import basementhost.randomchad.util.TextNormalizer;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -13,6 +14,7 @@ import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 public class WordListManager {
@@ -22,6 +24,8 @@ public class WordListManager {
 	private final TextNormalizer textNormalizer = new TextNormalizer();
 
 	private final Map<ModerationCategory, Set<WordEntry>> entriesByCategory = new EnumMap<>(ModerationCategory.class);
+	private volatile Map<ModerationCategory, Set<WordEntry>> managedEntries;
+	private List<ManagedConfig.WordList> managedSource;
 
 	public WordListManager(ChadchatPlugin plugin) {
 		this.plugin = plugin;
@@ -58,7 +62,29 @@ public class WordListManager {
 	}
 
 	public Set<WordEntry> getEntries(ModerationCategory category) {
-		return Collections.unmodifiableSet(entriesByCategory.getOrDefault(category, Collections.emptySet()));
+		Map<ModerationCategory, Set<WordEntry>> managed = managedEntries;
+		return managed == null ? Collections.unmodifiableSet(entriesByCategory.getOrDefault(category, Set.of()))
+				: managed.getOrDefault(category, Set.of());
+	}
+
+	public void useManaged(List<ManagedConfig.WordList> wordLists) {
+		if (Objects.equals(managedSource, wordLists)) {
+			return;
+		}
+		Map<ModerationCategory, Set<WordEntry>> loaded = null;
+		if (wordLists != null) {
+			loaded = new EnumMap<>(ModerationCategory.class);
+			for (ManagedConfig.WordList wordList : wordLists) {
+				ModerationCategory category = ModerationCategory.valueOf(wordList.category());
+				Set<WordEntry> entries = loaded.computeIfAbsent(category, ignored -> new HashSet<>());
+				for (String word : wordList.words()) {
+					addEntry(entries, word, category, wordList.language(), "ChadChatVelocity");
+				}
+			}
+			loaded.replaceAll((category, entries) -> Set.copyOf(entries));
+		}
+		managedEntries = loaded == null ? null : Map.copyOf(loaded);
+		managedSource = wordLists;
 	}
 
 	private void createWordListsFolder() {
@@ -107,28 +133,7 @@ public class WordListManager {
 
 		int loadedCount = 0;
 		for (String word : words) {
-			if (word == null || word.trim().isEmpty()) {
-				continue;
-			}
-
-			String originalWord = word.trim();
-			String normalizedWithSpaces = textNormalizer.normalizeKeepingSpaces(originalWord);
-			String normalizedCompact = textNormalizer.normalize(originalWord);
-
-			if (normalizedWithSpaces.isEmpty() && normalizedCompact.isEmpty()) {
-				continue;
-			}
-
-			WordEntry entry = new WordEntry(
-					originalWord,
-					normalizedWithSpaces,
-					normalizedCompact,
-					category,
-					language,
-					file.getName()
-			);
-
-			if (targetSet.add(entry)) {
+			if (addEntry(targetSet, word, category, language, file.getName())) {
 				loadedCount++;
 			}
 		}
@@ -140,4 +145,18 @@ public class WordListManager {
 						+ " (language=" + language + ")"
 		);
 	}
+	private boolean addEntry(Set<WordEntry> entries, String word, ModerationCategory category,
+							 String language, String source) {
+		if (word == null || word.trim().isEmpty()) {
+			return false;
+		}
+		String original = word.trim();
+		String spaced = textNormalizer.normalizeKeepingSpaces(original);
+		String compact = textNormalizer.normalize(original);
+		if (spaced.isEmpty() && compact.isEmpty()) {
+			return false;
+		}
+		return entries.add(new WordEntry(original, spaced, compact, category, language, source));
+	}
+
 }

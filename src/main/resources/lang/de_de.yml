@@ -92,6 +92,7 @@ translation:
     http: "Der Übersetzungsdienst meldet HTTP {status}."
     timeout: "Zeitüberschreitung bei der Übersetzung."
     network: "Der Übersetzungsdienst ist nicht erreichbar."
+    gateway-unavailable: "Das Velocity-KI-Gateway ist vorübergehend nicht verfügbar."
     invalid-response: "Der Übersetzungsdienst hat eine ungültige Antwort zurückgegeben."
     request: "Die Übersetzungsanfrage konnte nicht abgeschlossen werden."
   untranslatable: "Diese Nachricht kann nicht übersetzt werden ({reason})."

@@ -3,6 +3,8 @@ package basementhost.randomchad.service;
 import basementhost.randomchad.ChadchatPlugin;
 import basementhost.randomchad.manager.TranslationApiKeyManager;
 import basementhost.randomchad.model.TranslationResult;
+import basementhost.randomchad.storage.AiGatewayRequest;
+import basementhost.randomchad.storage.AiGatewayStore;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -32,6 +34,21 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 	@Override
 	public TranslationResult translate(String text, String targetLanguage) {
+		AiGatewayStore gateway = plugin.getAiGatewayStore();
+		if (gateway != null) {
+			try {
+				String assistant = gateway.request(translationRequest(text, targetLanguage),
+						AiGatewayRequest.REQUEST_TIMEOUT_MILLIS);
+				return interpretTranslation(text, targetLanguage, sanitizeAssistantOutput(assistant));
+			} catch (SocketTimeoutException e) {
+				return TranslationResult.failure(text, targetLanguage,
+						plugin.getLanguageManager().getMessage("translation.errors.timeout"), true, null);
+			} catch (IOException | IllegalArgumentException e) {
+				return TranslationResult.failure(text, targetLanguage,
+						plugin.getLanguageManager().getMessage("translation.errors.gateway-unavailable"), true, null);
+			}
+		}
+
 		TranslationApiKeyManager keyManager = plugin.getTranslationApiKeyManager();
 
 		if (keyManager == null || !keyManager.hasConfiguredKeys()) {
@@ -138,27 +155,7 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 				plugin.getLogger().info("Translation sanitized content: " + translatedText);
 			}
 
-			if (translatedText.isEmpty()) {
-				return TranslationResult.failure(
-						text,
-						targetLanguage,
-						plugin.getLanguageManager().getMessage("translation.errors.empty-response"),
-						false,
-						200
-				);
-			}
-
-			if (isUntranslatableResponse(translatedText)) {
-				return TranslationResult.failure(
-						text,
-						targetLanguage,
-						"UNTRANSLATABLE_CONTENT",
-						false,
-						200
-				);
-			}
-
-			return TranslationResult.success(text, translatedText, targetLanguage);
+			return interpretTranslation(text, targetLanguage, translatedText);
 		} catch (HttpRequestException e) {
 			if (plugin.isDebugSectionEnabled("translation-response")) {
 				plugin.getLogger().warning(
@@ -221,7 +218,31 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 		}
 	}
 
-	private static String buildRequestBody(String text, String targetLanguage, ChatCompletionSettings settings) {
+	private TranslationResult interpretTranslation(String text, String targetLanguage, String translatedText) {
+		if (translatedText.isEmpty()) {
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					plugin.getLanguageManager().getMessage("translation.errors.empty-response"),
+					false,
+					200
+			);
+		}
+
+		if (isUntranslatableResponse(translatedText)) {
+			return TranslationResult.failure(
+					text,
+					targetLanguage,
+					"UNTRANSLATABLE_CONTENT",
+					false,
+					200
+			);
+		}
+
+		return TranslationResult.success(text, translatedText, targetLanguage);
+	}
+
+	private static AiGatewayRequest translationRequest(String text, String targetLanguage) {
 		String systemPrompt = """
 				You are a Minecraft chat translator.
 				Translate the user's text into the target language.
@@ -231,25 +252,15 @@ public class OpenAiCompatibleTranslationService implements TranslationService {
 
 		String userPrompt = "Translate to " + targetLanguage + ": " + text;
 
+		return new AiGatewayRequest(AiGatewayRequest.Kind.TRANSLATION, systemPrompt, userPrompt);
+	}
+
+	private static String buildRequestBody(String text, String targetLanguage, ChatCompletionSettings settings) {
 		JsonObject requestBody = settings.createBody();
 		if (settings.completionLimit() == 0) {
 			requestBody.addProperty("max_tokens", ChatCompletionSettings.DEFAULT_OUTPUT_LIMIT);
 		}
-
-		JsonArray messages = new JsonArray();
-
-		JsonObject systemMessage = new JsonObject();
-		systemMessage.addProperty("role", "system");
-		systemMessage.addProperty("content", systemPrompt);
-		messages.add(systemMessage);
-
-		JsonObject userMessage = new JsonObject();
-		userMessage.addProperty("role", "user");
-		userMessage.addProperty("content", userPrompt);
-		messages.add(userMessage);
-
-		requestBody.add("messages", messages);
-
+		requestBody.add("messages", translationRequest(text, targetLanguage).messages());
 		return requestBody.toString();
 	}
 

@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class ConfigSyncStore {
@@ -56,11 +57,27 @@ public final class ConfigSyncStore {
 					PRIMARY KEY (server_group, version)
 				) ENGINE=InnoDB
 				""");
+			sql.executeUpdate("""
+				CREATE TABLE IF NOT EXISTS chadchat_config_managed (
+					server_group VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+					version BIGINT NOT NULL, payload MEDIUMTEXT CHARACTER SET utf8mb4 NOT NULL,
+					PRIMARY KEY (server_group, version)
+				) ENGINE=InnoDB
+				""");
 		}
 		initialized = true;
 	}
 
 	public Poll poll(long seenVersion, String localPayload, String digest, boolean publish) throws SQLException {
+		return poll(seenVersion, localPayload, digest, publish, null);
+	}
+
+	public long publishManaged(String payload, String digest, String managedPayload) throws SQLException {
+		return poll(Long.MAX_VALUE, payload, digest, true, managedPayload).version();
+	}
+
+	private Poll poll(long seenVersion, String localPayload, String digest, boolean publish, String managedPayload)
+			throws SQLException {
 		initialize();
 		return database.transactionRetryingDeadlocks(connection -> {
 			Head head = lockHead(connection);
@@ -73,13 +90,19 @@ public final class ConfigSyncStore {
 			}
 			if (isLeader && localPayload != null && (publish || !head.pinned()
 					&& (!serverId.equals(head.sourceId()) || !digest.equals(head.sourceDigest())))) {
-				version = publish(connection, head, localPayload, digest, false);
+				version = publish(connection, head, new Snapshot(localPayload, managedPayload), digest, false);
 			}
-			return new Poll(leader, version, version > seenVersion ? readSnapshot(connection, version) : null);
+			Snapshot snapshot = version > seenVersion ? readSnapshot(connection, version) : null;
+			return new Poll(leader, version, snapshot == null ? null : snapshot.payload(),
+					snapshot == null ? null : snapshot.managedPayload());
 		});
 	}
 
 	public long rollback(long oldVersion, Consumer<String> validate) throws SQLException {
+		return rollback(oldVersion, (base, managed) -> validate.accept(base));
+	}
+
+	public long rollback(long oldVersion, BiConsumer<String, String> validate) throws SQLException {
 		initialize();
 		return database.transactionRetryingDeadlocks(connection -> {
 			Head head = lockHead(connection);
@@ -87,11 +110,11 @@ public final class ConfigSyncStore {
 			if (!serverId.equals(getLeader(connection))) {
 				throw new IllegalArgumentException("Only the elected server can roll back");
 			}
-			String snapshot = readSnapshot(connection, oldVersion);
+			Snapshot snapshot = readSnapshot(connection, oldVersion);
 			if (snapshot == null) {
 				throw new IllegalArgumentException("Snapshot version does not exist");
 			}
-			validate.accept(snapshot);
+			validate.accept(snapshot.payload(), snapshot.managedPayload());
 			return publish(connection, head, snapshot, head.sourceDigest(), true);
 		});
 	}
@@ -158,7 +181,7 @@ public final class ConfigSyncStore {
 		}
 	}
 
-	private long publish(Connection connection, Head head, String payload, String digest, boolean pinned)
+	private long publish(Connection connection, Head head, Snapshot snapshot, String digest, boolean pinned)
 			throws SQLException {
 		long version = Math.incrementExact(head.version());
 		try (var insert = connection.prepareStatement("""
@@ -171,8 +194,11 @@ public final class ConfigSyncStore {
 			insert.setString(1, group);
 			insert.setLong(2, version);
 			insert.setString(3, serverId);
-			insert.setString(4, payload);
+			insert.setString(4, snapshot.payload());
 			insert.executeUpdate();
+			if (snapshot.managedPayload() != null) {
+				writeManagedSnapshot(connection, version, snapshot.managedPayload());
+			}
 			update.setLong(1, version);
 			update.setString(2, serverId);
 			update.setString(3, digest);
@@ -183,19 +209,35 @@ public final class ConfigSyncStore {
 		return version;
 	}
 
-	private String readSnapshot(Connection connection, long version) throws SQLException {
+	private void writeManagedSnapshot(Connection connection, long version, String payload) throws SQLException {
+		try (var insert = connection.prepareStatement("""
+				INSERT INTO chadchat_config_managed (server_group, version, payload) VALUES (?, ?, ?)
+				""")) {
+			insert.setString(1, group);
+			insert.setLong(2, version);
+			insert.setString(3, payload);
+			insert.executeUpdate();
+		}
+	}
+
+	private Snapshot readSnapshot(Connection connection, long version) throws SQLException {
 		try (var query = connection.prepareStatement("""
-				SELECT payload FROM chadchat_config_snapshot WHERE server_group = ? AND version = ?
+				SELECT base.payload, managed.payload
+				FROM chadchat_config_snapshot base LEFT JOIN chadchat_config_managed managed
+					ON base.server_group = managed.server_group AND base.version = managed.version
+				WHERE base.server_group = ? AND base.version = ?
 				""")) {
 			query.setString(1, group);
 			query.setLong(2, version);
 			try (var rows = query.executeQuery()) {
-				return rows.next() ? rows.getString(1) : null;
+				return rows.next() ? new Snapshot(rows.getString(1), rows.getString(2)) : null;
 			}
 		}
 	}
 
+	private record Snapshot(String payload, String managedPayload) {}
+
 	private record Head(long version, String sourceId, String sourceDigest, boolean pinned) {}
 
-	public record Poll(String leader, long version, String payload) {}
+	public record Poll(String leader, long version, String payload, String managedPayload) {}
 }

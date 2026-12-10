@@ -6,6 +6,8 @@ import basementhost.randomchad.manager.ModerationPromptManager;
 import basementhost.randomchad.model.AiModerationDecision;
 import basementhost.randomchad.model.ModerationCategory;
 import basementhost.randomchad.model.ModerationResult;
+import basementhost.randomchad.storage.AiGatewayRequest;
+import basementhost.randomchad.storage.AiGatewayStore;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -50,6 +52,20 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 
 	@Override
 	public ModerationResult moderate(String playerName, String message) {
+		AiGatewayStore gateway = plugin.getAiGatewayStore();
+		if (gateway != null) {
+			try {
+				String model = config.getString("ai-moderation.provider.model", "gpt-6-luna");
+				String profile = config.getString("ai-moderation.prompt-profile", "");
+				var prompt = promptManager.getPrompt(model, profile);
+				String assistant = gateway.request(moderationRequest(playerName, message, prompt),
+						AiGatewayRequest.REQUEST_TIMEOUT_MILLIS);
+				return interpretModeration(message, assistant);
+			} catch (IOException | RuntimeException e) {
+				throw new IllegalStateException("AI gateway moderation failed");
+			}
+		}
+
 		if (keyManager == null || !keyManager.hasConfiguredKeys()) {
 			throw new RuntimeException("AI moderation API key is missing");
 		}
@@ -169,36 +185,30 @@ public class OpenAiCompatibleModerationService implements AiModerationService {
 		String requestBody = buildRequestBody(playerName, message, settings, prompt);
 		String responseText = sendPostRequest(settings.endpoint(), apiKey, requestBody, settings.timeoutMillis());
 		String modelContent = extractAssistantContent(responseText);
-		String cleanedContent = cleanModelContent(modelContent);
 
 		if (plugin.isDebugSectionEnabled("ai-raw-response")) {
 			plugin.getLogger().info("AI moderation raw response: " + responseText);
 		}
 
-		AiModerationDecision decision = gson.fromJson(cleanedContent, AiModerationDecision.class);
+		return interpretModeration(message, modelContent);
+	}
+
+	private ModerationResult interpretModeration(String message, String assistant) {
+		AiModerationDecision decision = gson.fromJson(cleanModelContent(assistant), AiModerationDecision.class);
 		return toModerationResult(message, decision);
+	}
+
+	private static AiGatewayRequest moderationRequest(String playerName, String message,
+			ModerationPromptManager.Prompt prompt) {
+		String systemPrompt = prompt.role() + "\n\n" + prompt.rules() + "\n\n" + RESPONSE_CONTRACT;
+		return new AiGatewayRequest(AiGatewayRequest.Kind.MODERATION, systemPrompt,
+				prompt.renderUserPrompt(playerName, message));
 	}
 
 	private static String buildRequestBody(String playerName, String message, ChatCompletionSettings settings,
 			ModerationPromptManager.Prompt prompt) {
-		String systemPrompt = prompt.role() + "\n\n" + prompt.rules() + "\n\n" + RESPONSE_CONTRACT;
-		String userPrompt = prompt.renderUserPrompt(playerName, message);
 		JsonObject requestBody = settings.createBody();
-
-		JsonArray messages = new JsonArray();
-
-		JsonObject systemMessage = new JsonObject();
-		systemMessage.addProperty("role", "system");
-		systemMessage.addProperty("content", systemPrompt);
-		messages.add(systemMessage);
-
-		JsonObject userMessage = new JsonObject();
-		userMessage.addProperty("role", "user");
-		userMessage.addProperty("content", userPrompt);
-		messages.add(userMessage);
-
-		requestBody.add("messages", messages);
-
+		requestBody.add("messages", moderationRequest(playerName, message, prompt).messages());
 		return requestBody.toString();
 	}
 

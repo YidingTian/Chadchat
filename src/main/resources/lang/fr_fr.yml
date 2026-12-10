@@ -92,6 +92,7 @@ translation:
     http: "Le service de traduction a renvoyé le code HTTP {status}."
     timeout: "Le délai d’attente de la traduction est dépassé."
     network: "Impossible de joindre le service de traduction."
+    gateway-unavailable: "La passerelle IA Velocity est temporairement indisponible."
     invalid-response: "Le service de traduction a renvoyé une réponse invalide."
     request: "La demande de traduction n’a pas pu aboutir."
   untranslatable: "Ce message ne peut pas être traduit ({reason})."
